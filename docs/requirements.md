@@ -145,6 +145,8 @@ All agents start on the Haiku model. Each agent reads its model name from an env
 - **Frontend:** React, TypeScript, Vite, Tailwind, shadcn/ui, lucide-react (icons), react-markdown (Kickoff Summary) and `@microsoft/fetch-event-source` (SSE over POST). The Run state lives in one `useReducer`.
 - **LLM providers:** both use the OpenAI API format. The base URL, key and model names come from environment variables. Development uses OpenRouter and the deployed app uses LiteLLM.
 - **Hosting:** one Vercel project and one URL. Vercel serves the React app as static files and runs FastAPI as Python functions under `/api/*` on the same domain, so no CORS setup is needed. Locally, `uvicorn` runs the API and Vite runs the frontend, with Vite forwarding `/api` calls to uvicorn, so the browser code calls `/api/...` the same way in both places.
+  - **Fallback:** if the deploy test (build order step 1) shows that Vercel holds back SSE events or starts too slowly, `api/` moves to Railway or a paid Render plan from the same repo, and the frontend points `VITE_API_BASE` at it.
+- **Time limits:** one request runs one stage, from the router to the next Human Gate, and Vercel allows 300 seconds per request. Each LLM call has a 60-second timeout that ends in a clear message. If a stage gets close to the limit, it is split into two requests that the browser chains together without asking the user.
 - **Repository layout:** `api/` (backend), `web/` (frontend), `data/` (sample Bench, Candidates and Briefs as JSON).
 - **Deferred to the end:**
   - **Tests.** When added, they use only a fake model (Pydantic AI's `TestModel` or `FunctionModel`, with live model requests disabled), so they cost nothing from the LLM budget.
@@ -169,18 +171,19 @@ All agents start on the Haiku model. Each agent reads its model name from an env
 
 ## 9. Build order
 
-1. Get one path working end to end on OpenRouter: the technology-open sample Brief → Project Reader → Tech Advisor → Reviewer → Bench Matcher (No Match) → Candidate Finder → Interviewer → Reviewer → Interview → Hire → Kickoff Summary.
-2. As soon as the first stage (Project Reader → Tech Advisor → Reviewer) works, run one smoke test through LiteLLM to catch differences in tool calls or JSON output early.
-3. Deploy that first path to Vercel.
-4. Add the remaining branches:
+1. **Deploy test:** a minimal FastAPI endpoint that streams fake agent events over SSE to a bare React page, deployed to Vercel. It confirms that events arrive one at a time and that the cold start is acceptable, before any agent code is written.
+2. Get one path working end to end on OpenRouter: the technology-open sample Brief → Project Reader → Tech Advisor → Reviewer → Bench Matcher (No Match) → Candidate Finder → Interviewer → Reviewer → Interview → Hire → Kickoff Summary.
+3. As soon as the first stage (Project Reader → Tech Advisor → Reviewer) works, run one smoke test through LiteLLM to catch differences in tool calls or JSON output early.
+4. Deploy that first path to Vercel.
+5. Add the remaining branches:
    - the technology-chosen path
    - Strong and Close Match
    - Reviewer send-backs
    - interviewing another Candidate
    - ending the Run
    - the Placeholder Candidate
-5. Add PDF upload and polish the interface.
-6. Add spend tracking, tests and the README. Run one full Run through LiteLLM before the final deploy.
+6. Add PDF upload and polish the interface.
+7. Add spend tracking, tests and the README. Run one full Run through LiteLLM before the final deploy.
 
 ## 10. Later, if time allows
 

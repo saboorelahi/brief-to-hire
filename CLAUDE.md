@@ -23,6 +23,8 @@ Breaking any of these can disqualify the entry. Deadline: Mon 30 Nov 2026, 2:00 
 - **Thin graph nodes:** a LangGraph node calls one agent, updates the Run state and emits one side-panel event. Logic lives in agents or plain functions. LangGraph only routes; it is compiled without a checkpointer and never calls `interrupt()` (see `docs/adr/0001-langgraph-routing-without-checkpointer.md`).
 - **One model factory:** a single module builds model clients from the environment variables, and agents get their model from it. That is what keeps switching from OpenRouter to LiteLLM a config change.
 - **One LLM-call wrapper:** every agent call goes through it, and it turns any failure into a user-facing error event, so a Run ends with a clear message.
+- **One API client:** every frontend request goes through one small client module, which reads its base URL from `VITE_API_BASE` (default `/api`).
+- **Portable API:** the backend is an ordinary FastAPI app that runs with `uvicorn` anywhere. Vercel-only configuration stays in `vercel.json`. Together with the API client rule, this keeps moving `api/` to another host to about an hour's work.
 - **Concrete first:** write the direct code, and pull out a shared helper, base class or interface once a second real use exists.
 - **Typed and linted:** Python is fully type-hinted and passes `ruff`; TypeScript runs in `strict` mode.
 
