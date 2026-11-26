@@ -144,7 +144,7 @@ All agents start on the Haiku model. Each agent reads its model name from an env
 - **Live updates:** nodes emit side-panel events through LangGraph's custom stream mode, and FastAPI forwards them to the browser as Server-Sent Events.
 - **Frontend:** React, TypeScript, Vite, Tailwind, shadcn/ui, lucide-react (icons), react-markdown (Kickoff Summary) and `@microsoft/fetch-event-source` (SSE over POST). The Run state lives in one `useReducer`.
 - **LLM providers:** both use the OpenAI API format. The base URL, key and model names come from environment variables. Development uses OpenRouter and the deployed app uses LiteLLM.
-- **Hosting:** one Vercel project, serving the React app as static files and FastAPI as Python functions.
+- **Hosting:** one Vercel project and one URL. Vercel serves the React app as static files and runs FastAPI as Python functions under `/api/*` on the same domain, so no CORS setup is needed. Locally, `uvicorn` runs the API and Vite runs the frontend, with Vite forwarding `/api` calls to uvicorn, so the browser code calls `/api/...` the same way in both places.
 - **Repository layout:** `api/` (backend), `web/` (frontend), `data/` (sample Bench, Candidates and Briefs as JSON).
 - **Deferred to the end:**
   - **Tests.** When added, they use only a fake model (Pydantic AI's `TestModel` or `FunctionModel`, with live model requests disabled), so they cost nothing from the LLM budget.
