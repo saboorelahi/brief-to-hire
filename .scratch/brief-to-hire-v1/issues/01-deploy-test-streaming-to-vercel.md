@@ -4,15 +4,15 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Needs from the user:** Vercel login and project creation (use `/wizard` if helpful).
 
 - [x] Locally, uvicorn and Vite run together, and the page shows the fake events one at a time through the `/api` proxy
 - [x] Deployed to Vercel on a public URL with no login, and the page shows the fake events one at a time, not all at once at the end
-- [ ] Cold start (first request after the function has been idle) is measured and written down in this ticket's Comments
+- [x] Cold start (first request after the function has been idle) is measured and written down in this ticket's Comments
 - [x] The backend is an ordinary FastAPI app with no Vercel-specific code; Vercel-only settings live in Vercel's config
-- [ ] Outcome recorded in Comments: Vercel confirmed, or the fallback host from §7 is needed
+- [x] Outcome recorded in Comments: Vercel confirmed, or the fallback host from §7 is needed
 
 ## Comments
 
@@ -31,4 +31,6 @@
 - Streaming works on Vercel: `curl -N -X POST /api/demo-run` got the events at +0.5, 2.4, 4.4, 6.4, 8.4 s, and in the browser they appeared one at a time.
 - Helper modules in `api/` do not become their own functions: `GET /api/demo_events` reached FastAPI and returned `{"detail":"Not Found"}` (404). The `from api.demo_events import ...` import works on Vercel, so agent modules can live in `api/agents/` as CLAUDE.md says.
 - Build log: "Using Python 3.13 from .python-version", deps from `requirements.txt` via uv, build done in 7 s.
-- Cold start: measurement in progress (15 min idle), to be added here.
+- Cold start: first `GET /api/health` after 15 min idle took 1.81 s to first byte; the next three (warm) took 0.47 s each. So about 1.3 s of cold start on top of the ~0.47 s round trip from Pakistan to Vercel. This build only imported FastAPI. Pydantic AI and LangGraph (ticket 02) add import time, so measure again after the first real deploy (build order step 4).
+
+**Outcome: Vercel confirmed.** Events stream one at a time, the cold start is acceptable, and the app is public with no login. The fallback host from §7 is not needed.
