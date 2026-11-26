@@ -42,7 +42,8 @@ def _user_message(agent_name: str, error: Exception) -> str:
         case ModelConfigError():
             reason = "the AI model isn't set up on the server"
         case ModelAuthenticationError():
-            reason = "the server's AI key was rejected"
+            # LiteLLM also answers 401 when the key isn't allowed the requested model.
+            reason = "the server's AI key was rejected, or isn't allowed this model"
         case ModelNotFoundError():
             reason = "the AI model name wasn't recognised"
         case ModelQuotaExceededError():
