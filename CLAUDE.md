@@ -18,7 +18,7 @@ Breaking any of these can disqualify the entry. Deadline: Mon 30 Nov 2026, 2:00 
 ## Code conventions
 
 - **Glossary names in code:** classes, functions and fields use the terms in `GLOSSARY.md` (`Brief`, `FocusRole`, `BenchMember`, `HumanGate`), never the words it lists under _Avoid_.
-- **One file per agent** in `api/agents/`, holding the Pydantic AI agent, its prompt and its typed output model.
+- **One file per agent** in `api/agents/`: one Pydantic AI agent with the agent's role and its tools, plus one function per task, each with that task's instructions and typed output model. A separate job with its own role is a separate agent in its own file. A tool is a function the model calls during its run (such as `search_bench`); a task is a call our code makes to the agent.
 - **Pydantic models at every boundary:** the Run state, each agent's output, and every API request and response. TypeScript types in `web/` mirror them.
 - **Thin graph nodes:** a LangGraph node calls one agent, updates the Run state and emits one side-panel event. Logic lives in agents or plain functions. LangGraph only routes; it is compiled without a checkpointer and never calls `interrupt()` (see `docs/adr/0001-langgraph-routing-without-checkpointer.md`).
 - **One model factory:** a single module builds model clients from the environment variables, and agents get their model from it. That is what keeps switching from OpenRouter to LiteLLM a config change.

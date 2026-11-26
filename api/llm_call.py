@@ -65,13 +65,27 @@ def _user_message(agent_name: str, error: Exception) -> str:
 
 
 async def call_agent[OutputT](
-    agent: Agent[None, OutputT], prompt: str, *, model_env_var: str
+    agent: Agent[None, str],
+    prompt: str,
+    *,
+    task_instructions: str,
+    output_type: type[OutputT],
+    model_env_var: str,
+    retries: int | None = None,
 ) -> OutputT:
-    """Run `agent` on `prompt` with the model named by `model_env_var`."""
+    """Run one task of `agent`: its role instructions plus `task_instructions`, returning
+    `output_type`, with the model named by `model_env_var`."""
     agent_name = agent.name or "agent"
     try:
         model = build_model(model_env_var)
-        result = await agent.run(prompt, model=model, timeout=LLM_CALL_TIMEOUT_SECONDS)
+        result = await agent.run(
+            prompt,
+            model=model,
+            instructions=task_instructions,
+            output_type=output_type,
+            retries=retries,
+            timeout=LLM_CALL_TIMEOUT_SECONDS,
+        )
     except Exception as error:
         logger.exception("%s call failed", agent_name)
         raise LlmCallError(_user_message(agent_name, error)) from error
