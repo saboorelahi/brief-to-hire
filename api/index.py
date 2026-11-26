@@ -16,7 +16,7 @@ from pydantic import BaseModel, TypeAdapter
 
 from api.agents.project_reader import TechnologyStatus
 from api.events import ErrorEvent, RunUpdateEvent, SidePanelEvent
-from api.graph import graph
+from api.graph import graph, human_gate
 from api.llm_call import LlmCallError
 from api.run_state import Run
 
@@ -78,7 +78,7 @@ async def _run_stage_events(run: Run) -> AsyncIterator[str]:
         yield _sse(RunUpdateEvent(run=latest))
         yield _sse(ErrorEvent(message=message))
         return
-    yield _sse(RunUpdateEvent(run=latest))
+    yield _sse(RunUpdateEvent(run=latest, human_gate=human_gate(latest)))
 
 
 @app.post("/api/run")

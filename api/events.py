@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from api.agents.reviewer import ChecklistItem
 from api.run_state import Run
 
 AgentName = Literal[
@@ -32,11 +33,28 @@ class HandoffEvent(BaseModel):
     reason: str
 
 
+class ChecklistEvent(BaseModel):
+    """A Reviewer checklist, every item shown as passed or failed, for the side panel."""
+
+    type: Literal["checklist"] = "checklist"
+    agent: AgentName
+    title: str
+    items: list[ChecklistItem]
+
+
+class HumanGate(BaseModel):
+    """A point where the Run stops and waits for the user."""
+
+    kind: Literal["pick_technology_option"]
+    prompt: str
+
+
 class RunUpdateEvent(BaseModel):
-    """The updated Run state at the end of the request."""
+    """The updated Run state at the end of the request, and the Human Gate it waits at."""
 
     type: Literal["run"] = "run"
     run: Run
+    human_gate: HumanGate | None = None
 
 
 class ErrorEvent(BaseModel):
@@ -46,4 +64,4 @@ class ErrorEvent(BaseModel):
     message: str
 
 
-SidePanelEvent = StepEvent | HandoffEvent
+SidePanelEvent = StepEvent | HandoffEvent | ChecklistEvent

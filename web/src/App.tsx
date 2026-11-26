@@ -1,9 +1,11 @@
 import { useEffect, useReducer, useRef } from "react";
 import { ApiError, streamRunStage } from "./api/client";
-import type { Run, StreamEvent } from "./api/types";
+import type { Run, StreamEvent, TechnologyOption } from "./api/types";
 import { BriefForm } from "./components/BriefForm";
 import { ProjectReadingView } from "./components/ProjectReadingView";
 import { SidePanel } from "./components/SidePanel";
+import { TechnologyOptionsView } from "./components/TechnologyOptionsView";
+import { TechnologyPlanView } from "./components/TechnologyPlanView";
 import { initialRunAppState, newRun, runReducer } from "./runReducer";
 
 export default function App() {
@@ -39,12 +41,28 @@ export default function App() {
     void runStage(run);
   }
 
+  /** Send the Run back to the server to carry on, keeping the side panel history. */
+  function continueRun(run: Run) {
+    dispatch({ type: "continued", run });
+    void runStage(run);
+  }
+
+  /** Human Gate: the pick goes into the Run state, which is sent back to continue. */
+  function pickOption(option: TechnologyOption) {
+    if (state.run) continueRun({ ...state.run, picked_option: option });
+  }
+
+  /** After a failure: re-run from the Run state, which keeps every finished agent's work. */
+  function tryAgain() {
+    if (state.run) continueRun(state.run);
+  }
+
   function startOver() {
     abortRef.current?.abort();
     dispatch({ type: "reset" });
   }
 
-  const { status, run, sidePanel, error } = state;
+  const { status, run, humanGate, sidePanel, error } = state;
 
   return (
     <div className="min-h-screen bg-white text-slate-900">
@@ -68,10 +86,30 @@ export default function App() {
 
               {run.project_reading && <ProjectReadingView reading={run.project_reading} />}
 
+              {run.technology_options && (
+                <TechnologyOptionsView
+                  options={run.technology_options}
+                  picked={run.picked_option}
+                  canPick={status === "stopped" && humanGate?.kind === "pick_technology_option"}
+                  onPick={pickOption}
+                />
+              )}
+
+              {run.technology_plan && <TechnologyPlanView plan={run.technology_plan} />}
+
               {error && (
-                <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
-                  {error}
-                </p>
+                <div role="alert" className="flex items-center justify-between gap-3 rounded-md bg-red-50 p-3 text-sm text-red-800">
+                  <span>{error}</span>
+                  {status === "failed" && (
+                    <button
+                      type="button"
+                      onClick={tryAgain}
+                      className="shrink-0 rounded-md border border-red-300 bg-white px-3 py-1 font-medium hover:bg-red-100"
+                    >
+                      Try again
+                    </button>
+                  )}
+                </div>
               )}
 
               {status !== "running" && (
@@ -87,7 +125,7 @@ export default function App() {
           )}
         </div>
 
-        <SidePanel events={sidePanel} running={status === "running"} />
+        <SidePanel events={sidePanel} running={status === "running"} waitingFor={humanGate?.prompt ?? null} />
       </main>
     </div>
   );

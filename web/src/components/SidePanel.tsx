@@ -1,18 +1,20 @@
-import { ArrowRight, CircleCheck, Loader2 } from "lucide-react";
+import { ArrowRight, CircleCheck, CircleX, Hand, Loader2 } from "lucide-react";
 import type { SidePanelEvent } from "../api/types";
 
 type Props = {
   events: SidePanelEvent[];
   running: boolean;
+  /** Set when the Run is stopped at a Human Gate, saying what the user should do. */
+  waitingFor: string | null;
 };
 
-/** Streams each agent's work live: handoffs with their reasons, and each agent's steps. */
-export function SidePanel({ events, running }: Props) {
+/** Streams each agent's work live: handoffs with their reasons, steps and checklists. */
+export function SidePanel({ events, running, waitingFor }: Props) {
   const last = events.at(-1);
   const workingAgent = running && last?.type === "handoff" ? last.to : null;
 
   return (
-    <aside className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+    <aside className="h-fit rounded-lg border border-slate-200 bg-slate-50 p-4">
       <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
         Agent activity
       </h2>
@@ -22,30 +24,70 @@ export function SidePanel({ events, running }: Props) {
       )}
 
       <ol className="mt-3 space-y-2 text-sm">
-        {events.map((event, index) =>
-          event.type === "handoff" ? (
-            <li key={index} className="flex items-start gap-2 text-slate-600">
-              <ArrowRight className="mt-0.5 size-4 shrink-0" aria-hidden />
-              <span>
-                <span className="font-medium text-slate-900">{event.to}</span>, {event.reason}
-              </span>
-            </li>
-          ) : (
-            <li key={index} className="flex items-start gap-2">
-              <CircleCheck className="mt-0.5 size-4 shrink-0 text-green-600" aria-hidden />
-              <span>
-                <span className="font-medium">{event.agent}:</span> {event.message}
-              </span>
-            </li>
-          ),
-        )}
+        {events.map((event, index) => (
+          <li key={index}>
+            <SidePanelEntry event={event} />
+          </li>
+        ))}
         {workingAgent && (
           <li className="flex items-center gap-2 text-slate-500">
             <Loader2 className="size-4 animate-spin" aria-hidden />
             {workingAgent} is working…
           </li>
         )}
+        {waitingFor && !running && (
+          <li className="flex items-start gap-2 font-medium text-amber-800">
+            <Hand className="mt-0.5 size-4 shrink-0" aria-hidden />
+            {waitingFor}
+          </li>
+        )}
       </ol>
     </aside>
   );
+}
+
+function SidePanelEntry({ event }: { event: SidePanelEvent }) {
+  switch (event.type) {
+    case "handoff":
+      return (
+        <div className="flex items-start gap-2 text-slate-600">
+          <ArrowRight className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>
+            <span className="font-medium text-slate-900">{event.to}</span>, {event.reason}
+          </span>
+        </div>
+      );
+    case "step":
+      return (
+        <div className="flex items-start gap-2">
+          <CircleCheck className="mt-0.5 size-4 shrink-0 text-green-600" aria-hidden />
+          <span>
+            <span className="font-medium">{event.agent}:</span> {event.message}
+          </span>
+        </div>
+      );
+    case "checklist":
+      return (
+        <div className="space-y-1">
+          <div className="font-medium">
+            {event.agent}: {event.title}
+          </div>
+          <ul className="space-y-1">
+            {event.items.map((item, index) => (
+              <li key={index} className="flex items-start gap-2">
+                {item.passed ? (
+                  <CircleCheck className="mt-0.5 size-4 shrink-0 text-green-600" aria-label="Passed" />
+                ) : (
+                  <CircleX className="mt-0.5 size-4 shrink-0 text-red-600" aria-label="Failed" />
+                )}
+                <span>
+                  {item.label}
+                  <span className="block text-xs text-slate-500">{item.note}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+  }
 }

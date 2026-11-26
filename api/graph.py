@@ -1,22 +1,36 @@
 """The LangGraph graph: routes between agents, never pauses (ADR 0001).
 
 Each request starts at the router, which picks the next agent from the Run state and emits
-the handoff. Every agent node returns to the router. When the next step is a Human Gate (or
-not built yet), the router ends the graph, and the browser holds the Run state until the
-user acts. Compiled without a checkpointer; no node calls interrupt().
+the handoff with its reason. Every agent node returns to the router. When the next step is a
+Human Gate (or not built yet), the router ends the graph, and the browser holds the Run state
+until the user acts. Compiled without a checkpointer; no node calls interrupt().
 """
 
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 
 from api.agents.project_reader import describe_reading, read_brief
-from api.events import HandoffEvent, StepEvent
+from api.agents.reviewer import review_technology_plan
+from api.agents.tech_advisor import (
+    build_technology_plan,
+    describe_options,
+    describe_technology_plan,
+    suggest_options,
+)
+from api.events import ChecklistEvent, HandoffEvent, HumanGate, StepEvent
 from api.run_state import Run
 
-NodeName = Literal["project_reader"]
+NodeName = Literal[
+    "project_reader", "suggest_options", "build_technology_plan", "review_technology_plan"
+]
+AGENT_NODES: tuple[NodeName, ...] = get_args(NodeName)
+
+PICK_TECHNOLOGY_OPTION = HumanGate(
+    kind="pick_technology_option", prompt="Waiting for you: pick a technology option"
+)
 
 
 @dataclass(frozen=True)
@@ -25,26 +39,63 @@ class NextStep:
     handoff: HandoffEvent
 
 
-def next_step(run: Run) -> NextStep | None:
-    """The next agent to run, or None when the Run stops for the user."""
+def next_step(run: Run) -> NextStep | HumanGate | None:
+    """The next agent to run, the Human Gate the Run waits at, or None if nothing is built
+    yet for the next step."""
     if run.project_reading is None:
         return NextStep(
             "project_reader", HandoffEvent(to="Project Reader", reason="to read the Brief")
         )
-    # Next comes the Tech Advisor (ticket 03).
+    if run.project_reading.technology.status == "chosen":
+        # The technology-chosen path comes in ticket 09.
+        return None
+    if run.technology_options is None:
+        return NextStep(
+            "suggest_options",
+            HandoffEvent(
+                to="Tech Advisor",
+                reason="because the client left the technology open, to suggest options",
+            ),
+        )
+    if run.picked_option is None:
+        return PICK_TECHNOLOGY_OPTION
+    if run.technology_plan is None:
+        return NextStep(
+            "build_technology_plan",
+            HandoffEvent(
+                to="Tech Advisor",
+                reason=f"to build the Technology Plan with {run.picked_option.name}",
+            ),
+        )
+    if run.technology_plan_review is None:
+        return NextStep(
+            "review_technology_plan",
+            HandoffEvent(to="Reviewer", reason="to check the Technology Plan"),
+        )
+    # Next comes the Bench Matcher (ticket 05).
     return None
 
 
 def router(run: Run) -> dict[str, Any]:
     step = next_step(run)
-    if step is not None:
+    if isinstance(step, NextStep):
         get_stream_writer()(step.handoff)
     return {}
 
 
 def route_from_router(run: Run) -> str:
     step = next_step(run)
-    return step.node if step is not None else END
+    return step.node if isinstance(step, NextStep) else END
+
+
+def human_gate(run: Run) -> HumanGate | None:
+    """The Human Gate the Run is waiting at, if any."""
+    step = next_step(run)
+    return step if isinstance(step, HumanGate) else None
+
+
+# Agent nodes: each calls one agent, updates the Run state and emits one side-panel event.
+# The router only sends work here once the fields they read are set.
 
 
 async def project_reader_node(run: Run) -> dict[str, Any]:
@@ -53,11 +104,42 @@ async def project_reader_node(run: Run) -> dict[str, Any]:
     return {"project_reading": reading}
 
 
+async def suggest_options_node(run: Run) -> dict[str, Any]:
+    assert run.project_reading is not None
+    options = await suggest_options(run.brief.text, run.project_reading)
+    get_stream_writer()(StepEvent(agent="Tech Advisor", message=describe_options(options)))
+    return {"technology_options": options}
+
+
+async def build_technology_plan_node(run: Run) -> dict[str, Any]:
+    assert run.project_reading is not None and run.picked_option is not None
+    technology_plan = await build_technology_plan(
+        run.brief.text, run.project_reading, run.picked_option
+    )
+    get_stream_writer()(
+        StepEvent(agent="Tech Advisor", message=describe_technology_plan(technology_plan))
+    )
+    return {"technology_plan": technology_plan}
+
+
+async def review_technology_plan_node(run: Run) -> dict[str, Any]:
+    assert run.project_reading is not None and run.technology_plan is not None
+    review = await review_technology_plan(run.brief.text, run.project_reading, run.technology_plan)
+    get_stream_writer()(
+        ChecklistEvent(agent="Reviewer", title="Technology Plan checklist", items=review.items)
+    )
+    return {"technology_plan_review": review}
+
+
 _builder = StateGraph(Run)
 _builder.add_node("router", router)
 _builder.add_node("project_reader", project_reader_node)
+_builder.add_node("suggest_options", suggest_options_node)
+_builder.add_node("build_technology_plan", build_technology_plan_node)
+_builder.add_node("review_technology_plan", review_technology_plan_node)
 _builder.add_edge(START, "router")
-_builder.add_conditional_edges("router", route_from_router, ["project_reader", END])
-_builder.add_edge("project_reader", "router")
+_builder.add_conditional_edges("router", route_from_router, [*AGENT_NODES, END])
+for _node in AGENT_NODES:
+    _builder.add_edge(_node, "router")
 
 graph = _builder.compile()

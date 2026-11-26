@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from pydantic_ai import Agent
 
 from api.llm_call import call_agent
+from api.prompt_blocks import brief_block
 
 MODEL_ENV_VAR = "PROJECT_READER_MODEL"
 
@@ -62,11 +63,7 @@ project_reader = Agent(
 
 
 async def read_brief(brief_text: str) -> ProjectReading:
-    # Drop any closing tag in the text so the Brief can't break out of its <brief> wrapper.
-    safe_text = brief_text.replace("</brief>", "")
-    return await call_agent(
-        project_reader, f"<brief>\n{safe_text}\n</brief>", model_env_var=MODEL_ENV_VAR
-    )
+    return await call_agent(project_reader, brief_block(brief_text), model_env_var=MODEL_ENV_VAR)
 
 
 def describe_reading(reading: ProjectReading) -> str:
