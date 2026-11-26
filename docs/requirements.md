@@ -39,7 +39,7 @@ flowchart TD
     PR -.->|"Brief too thin"| G0{{"Answer one follow-up question"}}
     G0 --> PR
     PR -->|"technology open"| TO["Tech Advisor<br/>suggests 2–3 options"]
-    TO --> G1{{"Ask up to 3 questions,<br/>then pick or edit an option"}}
+    TO --> G1{{"Ask up to 3 questions,<br/>then pick, edit or write an option"}}
     G1 --> TP
     PR -->|"technology chosen"| TP["Tech Advisor<br/>checks the technology, proposes roles,<br/>size and the Focus Role"]
     TP --> R1["Reviewer<br/>checks the Technology Plan"]
@@ -78,7 +78,8 @@ flowchart TD
 
 ### 5.3 Plan the team
 
-- **Technology open:** the Tech Advisor recommends 2–3 options, explains why in plain words, and lists the trade-offs. The user can ask up to 3 questions, then picks an option or edits one.
+- **Technology open:** the Tech Advisor recommends 2–3 options, explains why in plain words, and lists the trade-offs. The user can ask up to 3 questions, then picks an option, edits one, or writes their own. The Tech Advisor checks an edited or user-written option the way it checks a client's chosen technology, pointing out risks, before it builds the Technology Plan.
+- **Changing the technology:** until the Bench Matcher runs, the user can go back and change the technology. The app warns that the Technology Plan will be rebuilt, clears the plan and the Reviewer's check, and returns to the options. Once the Bench Matcher has run, changing the technology means starting a new Run.
 - **Technology chosen:** the Tech Advisor checks that the choice makes sense and points out risks.
 - The Tech Advisor lists the roles needed, gives a rough size (such as "about 3 months, 4 people"), and picks the **Focus Role** with a one-line reason. The user can't change the Focus Role in this version.
 - The Reviewer checks the Technology Plan against a checklist: every need in the Brief is covered by a role, the timeline and team size are plausible, and the technology fits the platform. The side panel shows each item as ✓ or ✗, even when everything passes. If something fails, the Reviewer sends the plan back to the Tech Advisor **once**. Concerns that remain after the second version are shown and carried into the Kickoff Summary.
