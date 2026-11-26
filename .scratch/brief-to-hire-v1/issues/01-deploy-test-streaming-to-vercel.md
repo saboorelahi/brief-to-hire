@@ -9,9 +9,9 @@
 **Needs from the user:** Vercel login and project creation (use `/wizard` if helpful).
 
 - [x] Locally, uvicorn and Vite run together, and the page shows the fake events one at a time through the `/api` proxy
-- [ ] Deployed to Vercel on a public URL with no login, and the page shows the fake events one at a time, not all at once at the end
+- [x] Deployed to Vercel on a public URL with no login, and the page shows the fake events one at a time, not all at once at the end
 - [ ] Cold start (first request after the function has been idle) is measured and written down in this ticket's Comments
-- [ ] The backend is an ordinary FastAPI app with no Vercel-specific code; Vercel-only settings live in Vercel's config
+- [x] The backend is an ordinary FastAPI app with no Vercel-specific code; Vercel-only settings live in Vercel's config
 - [ ] Outcome recorded in Comments: Vercel confirmed, or the fallback host from §7 is needed
 
 ## Comments
@@ -24,3 +24,11 @@
 - Locally, the one `.env` at the repo root serves both uvicorn and Vite (`envDir` is set to the repo root).
 - Run locally: `python3.13 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt`, `npm ci --prefix web`, then `.venv/bin/uvicorn api.index:app --reload --port 8000` and `npm run dev --prefix web`. If ports 8000/5173 are taken, pick other ports and set `API_PROXY_TARGET=http://127.0.0.1:<api port>` for Vite.
 - Still to do (needs the user's Vercel login): deploy, streaming check on the live URL, cold start measurement, whether the `from api.demo_events import ...` import works on Vercel, and whether `api/demo_events.py` became its own function. Vercel's docs say every `.py` in `api/` becomes a function when no framework preset applies; if so, `GET /api/demo_events` will not return FastAPI's `{"detail":"Not Found"}`, or the build may fail outright. Either way, settle where agent modules live (CLAUDE.md says `api/agents/`) before ticket 02. Also check in the build log that Vercel used Python 3.13 from `.python-version`. Record the outcome here.
+
+**2026-11-27, Vercel deploy (user ran the wizard, Claude recorded):**
+
+- Live at https://brief-to-hire.vercel.app, public with no login: page and `/api/health` both HTTP 200.
+- Streaming works on Vercel: `curl -N -X POST /api/demo-run` got the events at +0.5, 2.4, 4.4, 6.4, 8.4 s, and in the browser they appeared one at a time.
+- Helper modules in `api/` do not become their own functions: `GET /api/demo_events` reached FastAPI and returned `{"detail":"Not Found"}` (404). The `from api.demo_events import ...` import works on Vercel, so agent modules can live in `api/agents/` as CLAUDE.md says.
+- Build log: "Using Python 3.13 from .python-version", deps from `requirements.txt` via uv, build done in 7 s.
+- Cold start: measurement in progress (15 min idle), to be added here.
