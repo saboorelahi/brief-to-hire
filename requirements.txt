@@ -1,2 +1,4 @@
 # Runtime dependencies for the API (installed by Vercel for api/index.py).
 fastapi==0.122.0
+pydantic-ai-slim[openai]==2.75.0
+langgraph==1.2.24

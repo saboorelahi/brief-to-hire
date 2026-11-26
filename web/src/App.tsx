@@ -1,73 +1,94 @@
-// Deploy test page (ticket 01): shows fake agent events as they arrive, with the time each
-// one arrived, so it is easy to see whether they stream one at a time or all at once.
-
-import { useEffect, useRef, useState } from "react";
-import { ApiError, streamDemoRun } from "./api/client";
-import type { DemoEvent } from "./api/types";
-
-type ReceivedEvent = { event: DemoEvent; arrivedAfterMs: number };
-type StreamStatus = "idle" | "running" | "done" | "error";
+import { useEffect, useReducer, useRef } from "react";
+import { ApiError, streamRunStage } from "./api/client";
+import type { Run, StreamEvent } from "./api/types";
+import { BriefForm } from "./components/BriefForm";
+import { ProjectReadingView } from "./components/ProjectReadingView";
+import { SidePanel } from "./components/SidePanel";
+import { initialRunAppState, newRun, runReducer } from "./runReducer";
 
 export default function App() {
-  const [status, setStatus] = useState<StreamStatus>("idle");
-  const [events, setEvents] = useState<ReceivedEvent[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [state, dispatch] = useReducer(runReducer, initialRunAppState);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  async function start() {
+  /** Send the Run to the server and stream events until it reaches the next Human Gate. */
+  async function runStage(run: Run) {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
-    const startedAt = performance.now();
-    setEvents([]);
-    setError(null);
-    setStatus("running");
+    let finished = false;
+    const onEvent = (event: StreamEvent) => {
+      if (event.type === "run" || event.type === "error") finished = true;
+      dispatch({ type: "received", event });
+    };
     try {
-      await streamDemoRun((event) => {
-        const arrivedAfterMs = performance.now() - startedAt;
-        setEvents((previous) => [...previous, { event, arrivedAfterMs }]);
-      }, controller.signal);
-      if (!controller.signal.aborted) setStatus("done");
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Something went wrong.");
-      setStatus("error");
+      await streamRunStage(run, onEvent, controller.signal);
+      if (!finished && !controller.signal.aborted) {
+        dispatch({ type: "failed", message: "The connection closed before the step finished." });
+      }
+    } catch (error) {
+      const message = error instanceof ApiError ? error.message : "Something went wrong.";
+      dispatch({ type: "failed", message });
     }
   }
 
+  function startRun(briefText: string) {
+    const run = newRun({ text: briefText });
+    dispatch({ type: "started", run });
+    void runStage(run);
+  }
+
+  function startOver() {
+    abortRef.current?.abort();
+    dispatch({ type: "reset" });
+  }
+
+  const { status, run, sidePanel, error } = state;
+
   return (
-    <main className="mx-auto max-w-xl p-8 font-sans text-slate-900">
-      <h1 className="text-2xl font-semibold">Brief-to-Hire: streaming test</h1>
-      <p className="mt-1 text-sm text-slate-600">
-        Fake agent events should appear one at a time, about 2 seconds apart.
-      </p>
+    <div className="min-h-screen bg-white text-slate-900">
+      <header className="border-b border-slate-200 px-6 py-4">
+        <h1 className="text-xl font-semibold">Brief-to-Hire</h1>
+        <p className="text-sm text-slate-600">
+          From a client Brief to a staffed role, with a team of AI agents.
+        </p>
+      </header>
 
-      <button
-        type="button"
-        onClick={start}
-        disabled={status === "running"}
-        className="mt-6 rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50"
-      >
-        {status === "running" ? "Streaming…" : "Start demo run"}
-      </button>
+      <main className="mx-auto grid max-w-6xl gap-6 p-6 lg:grid-cols-[1fr_22rem]">
+        <div className="space-y-6">
+          {run === null ? (
+            <BriefForm onSubmit={startRun} />
+          ) : (
+            <>
+              <details className="rounded-md border border-slate-200 p-3 text-sm">
+                <summary className="cursor-pointer font-medium">The Brief</summary>
+                <p className="mt-2 whitespace-pre-wrap text-slate-700">{run.brief.text}</p>
+              </details>
 
-      <ol className="mt-6 space-y-2">
-        {events.map(({ event, arrivedAfterMs }) => (
-          <li key={event.step} className="rounded border border-slate-200 p-3">
-            <div className="flex justify-between text-xs text-slate-500">
-              <span>
-                {event.step}/{event.total} · {event.agent}
-              </span>
-              <span>+{(arrivedAfterMs / 1000).toFixed(1)}s</span>
-            </div>
-            <div className="mt-1">{event.message}</div>
-          </li>
-        ))}
-      </ol>
+              {run.project_reading && <ProjectReadingView reading={run.project_reading} />}
 
-      {status === "done" && <p className="mt-4 text-sm text-green-700">Stream finished.</p>}
-      {error && <p className="mt-4 rounded bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-    </main>
+              {error && (
+                <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+                  {error}
+                </p>
+              )}
+
+              {status !== "running" && (
+                <button
+                  type="button"
+                  onClick={startOver}
+                  className="text-sm text-slate-600 underline hover:text-slate-900"
+                >
+                  Start over with a new Brief
+                </button>
+              )}
+            </>
+          )}
+        </div>
+
+        <SidePanel events={sidePanel} running={status === "running"} />
+      </main>
+    </div>
   );
 }

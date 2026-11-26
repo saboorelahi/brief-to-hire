@@ -1,0 +1,14 @@
+[
+  {
+    "id": "technology-open",
+    "title": "Grocery delivery app (technology open)",
+    "technology": "open",
+    "text": "Halvora Grocers is a made-up chain of 12 neighbourhood grocery stores. They want customers to order groceries from their phones and get them delivered within two hours. Customers should be able to browse each store's stock, pay online by card or wallet, and follow their delivery live on a map. Store staff need a simple screen to see incoming orders, mark items as out of stock and hand orders to drivers. Drivers need an app that shows their next pickup and the customer's address. The client has no preference on technology and wants our advice. They would like a first version live in about four months."
+  },
+  {
+    "id": "technology-chosen",
+    "title": "Clinic booking portal (technology chosen)",
+    "technology": "chosen",
+    "text": "Quellmoor Physio is a made-up group of 5 physiotherapy clinics. They want a web portal where patients book, move and cancel appointments, fill in an intake form before their first visit, and get email reminders. Clinic staff need a calendar view per therapist and a way to block out holidays. The client's IT team has already chosen the technology: a React frontend, a Django REST API and a PostgreSQL database, hosted on AWS. They want to start within the next month."
+  }
+]
