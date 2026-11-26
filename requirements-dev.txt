@@ -1,0 +1,4 @@
+# Local development: runtime dependencies plus the dev server and linter.
+-r requirements.txt
+uvicorn==0.38.0
+ruff==0.14.6

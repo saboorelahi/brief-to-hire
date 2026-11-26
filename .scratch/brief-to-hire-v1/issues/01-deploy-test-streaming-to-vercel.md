@@ -8,8 +8,19 @@
 
 **Needs from the user:** Vercel login and project creation (use `/wizard` if helpful).
 
-- [ ] Locally, uvicorn and Vite run together, and the page shows the fake events one at a time through the `/api` proxy
+- [x] Locally, uvicorn and Vite run together, and the page shows the fake events one at a time through the `/api` proxy
 - [ ] Deployed to Vercel on a public URL with no login, and the page shows the fake events one at a time, not all at once at the end
 - [ ] Cold start (first request after the function has been idle) is measured and written down in this ticket's Comments
 - [ ] The backend is an ordinary FastAPI app with no Vercel-specific code; Vercel-only settings live in Vercel's config
 - [ ] Outcome recorded in Comments: Vercel confirmed, or the fallback host from §7 is needed
+
+## Comments
+
+**2026-11-27, local build (Claude):**
+
+- Layout: `api/index.py` is the FastAPI app (`GET /api/health`, `POST /api/demo-run` streaming 5 fake events 2 s apart as SSE). `api/demo_events.py` holds the fake events and is imported by `api/index.py` to prove that files in `api/` can import each other on Vercel. `web/` is React + TypeScript + Vite + Tailwind; `web/src/api/client.ts` is the one API client (reads `VITE_API_BASE`, default `/api`) and uses `@microsoft/fetch-event-source` (SSE over POST), as the real app will.
+- Vercel-only settings are all in `vercel.json` (static build of `web/` to `web/dist`, `api/index.py` as a Python function with `maxDuration` 300, rewrite `/api/(.*)` → `/api/index`). `.vercelignore` keeps `.env` and the PDFs out of uploads. Python 3.13 via `.python-version`; runtime deps in `requirements.txt`, dev deps in `requirements-dev.txt`.
+- Local check passed: through the Vite proxy, curl and a headless-Chrome run of the page both showed events at +0, +2, +4, +6, +8 s, then "Stream finished." With the API stopped, the page showed "The server could not start the stream (HTTP 502)." instead of breaking.
+- Locally, the one `.env` at the repo root serves both uvicorn and Vite (`envDir` is set to the repo root).
+- Run locally: `python3.13 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt`, `npm ci --prefix web`, then `.venv/bin/uvicorn api.index:app --reload --port 8000` and `npm run dev --prefix web`. If ports 8000/5173 are taken, pick other ports and set `API_PROXY_TARGET=http://127.0.0.1:<api port>` for Vite.
+- Still to do (needs the user's Vercel login): deploy, streaming check on the live URL, cold start measurement, whether the `from api.demo_events import ...` import works on Vercel, and whether `api/demo_events.py` became its own function. Vercel's docs say every `.py` in `api/` becomes a function when no framework preset applies; if so, `GET /api/demo_events` will not return FastAPI's `{"detail":"Not Found"}`, or the build may fail outright. Either way, settle where agent modules live (CLAUDE.md says `api/agents/`) before ticket 02. Also check in the build log that Vercel used Python 3.13 from `.python-version`. Record the outcome here.

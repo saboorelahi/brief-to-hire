@@ -1,0 +1,2 @@
+# Runtime dependencies for the API (installed by Vercel for api/index.py).
+fastapi==0.122.0

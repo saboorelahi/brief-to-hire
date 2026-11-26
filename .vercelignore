@@ -1,0 +1,11 @@
+# Never upload secrets or internal material.
+.env
+.env.*
+!.env.example
+*.pdf
+
+# Local-only folders.
+.venv/
+.scratch/
+web/node_modules/
+web/dist/
