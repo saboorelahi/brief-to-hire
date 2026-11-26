@@ -1,0 +1,28 @@
+# Secrets: LiteLLM / OpenRouter keys and base URLs live only here
+.env
+.env.*
+!.env.example
+
+# Internal hackathon material (contains the LiteLLM base URL)
+Agent-A-Thon 2026 Kickoff Updated.pdf
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Node / frontend
+node_modules/
+web/dist/
+
+# Vercel
+.vercel/
+
+# OS / editor
+.DS_Store
