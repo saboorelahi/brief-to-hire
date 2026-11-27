@@ -69,6 +69,23 @@ export type TechnologyPlanReview = {
   items: ChecklistItem[];
 };
 
+export type InterviewQuestionsReview = {
+  items: ChecklistItem[];
+};
+
+/** api/agents/interviewer.py */
+export type InterviewQuestion = {
+  question: string;
+  /** The weak spot this question probes. */
+  weak_spot: string;
+  sample_answer: string;
+};
+
+export type InterviewQuestions = {
+  weak_spots: string[];
+  questions: InterviewQuestion[];
+};
+
 /** api/sample_data.py */
 export type Skill = {
   name: string;
@@ -131,6 +148,9 @@ export type ToolStep = {
 /** api/run_state.py: BRIEF_MAX_CHARS */
 export const BRIEF_MAX_CHARS = 20_000;
 
+/** api/run_state.py: InterviewScore, the user's 1–5 score for one answer. */
+export type InterviewScore = 1 | 2 | 3 | 4 | 5;
+
 /** api/run_state.py */
 export type Brief = {
   text: string;
@@ -148,6 +168,10 @@ export type Run = {
   ranked_candidates: RankedCandidate[] | null;
   /** Human Gate: the id of the Candidate the user chose to interview. */
   candidate_to_interview: string | null;
+  interview_questions: InterviewQuestions | null;
+  interview_questions_review: InterviewQuestionsReview | null;
+  /** Human Gate: the user's score for each question, in question order (null: not scored). */
+  interview_scores: (InterviewScore | null)[] | null;
 };
 
 /** api/events.py */
@@ -162,7 +186,7 @@ export type ChecklistEvent = {
 };
 /** A point where the Run stops and waits for the user. */
 export type HumanGate = {
-  kind: "pick_technology_option" | "choose_candidate";
+  kind: "pick_technology_option" | "choose_candidate" | "interview";
   prompt: string;
 };
 

@@ -1,9 +1,10 @@
 import { useEffect, useReducer, useRef } from "react";
 import { ApiError, streamRunStage } from "./api/client";
-import type { Run, StreamEvent, TechnologyOption } from "./api/types";
+import type { InterviewScore, Run, StreamEvent, TechnologyOption } from "./api/types";
 import { BenchMatchView } from "./components/BenchMatchView";
 import { BriefForm } from "./components/BriefForm";
 import { CandidateRankingView } from "./components/CandidateRankingView";
+import { InterviewView } from "./components/InterviewView";
 import { ProjectReadingView } from "./components/ProjectReadingView";
 import { SidePanel } from "./components/SidePanel";
 import { TechnologyOptionsView } from "./components/TechnologyOptionsView";
@@ -59,6 +60,11 @@ export default function App() {
     if (state.run) continueRun({ ...state.run, candidate_to_interview: candidateId });
   }
 
+  /** Interview Human Gate: scores stay in the browser's Run state until the user decides. */
+  function scoreAnswer(questionIndex: number, score: InterviewScore) {
+    dispatch({ type: "scored", questionIndex, score });
+  }
+
   /** After a failure: re-run from the Run state, which keeps every finished agent's work. */
   function tryAgain() {
     if (state.run) continueRun(state.run);
@@ -70,6 +76,9 @@ export default function App() {
   }
 
   const { status, run, humanGate, sidePanel, error } = state;
+  const chosenCandidate =
+    run?.ranked_candidates?.find((entry) => entry.candidate.id === run.candidate_to_interview) ??
+    null;
 
   return (
     <div className="min-h-screen bg-white text-slate-900">
@@ -117,6 +126,17 @@ export default function App() {
                   chosenId={run.candidate_to_interview}
                   canChoose={status === "stopped" && humanGate?.kind === "choose_candidate"}
                   onChoose={chooseCandidate}
+                />
+              )}
+
+              {chosenCandidate && run.interview_questions && (
+                <InterviewView
+                  chosen={chosenCandidate}
+                  questions={run.interview_questions}
+                  review={run.interview_questions_review}
+                  scores={run.interview_scores}
+                  canScore={status === "stopped" && humanGate?.kind === "interview"}
+                  onScore={scoreAnswer}
                 />
               )}
 

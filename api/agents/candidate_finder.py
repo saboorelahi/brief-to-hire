@@ -57,7 +57,7 @@ class CandidateSearchResult(BaseModel):
     hits: list[CandidateSearchHit]
 
 
-def _anonymise(candidate: Candidate) -> AnonymousProfile:
+def anonymous_profile(candidate: Candidate) -> AnonymousProfile:
     return AnonymousProfile(
         candidate_id=candidate.id,
         headline=candidate.headline,
@@ -73,7 +73,9 @@ def search_candidate_profiles(skills: list[str]) -> CandidateSearchResult:
     for candidate in load_candidates():
         matched = matched_skills(candidate.skills, skills)
         if matched:
-            hits.append(CandidateSearchHit(profile=_anonymise(candidate), matched_skills=matched))
+            hits.append(
+                CandidateSearchHit(profile=anonymous_profile(candidate), matched_skills=matched)
+            )
     hits.sort(key=lambda hit: -len(hit.matched_skills))
     hits = hits[:MAX_SEARCH_HITS]
     if not hits:

@@ -54,7 +54,7 @@ class ChecklistEvent(BaseModel):
 class HumanGate(BaseModel):
     """A point where the Run stops and waits for the user."""
 
-    kind: Literal["pick_technology_option", "choose_candidate"]
+    kind: Literal["pick_technology_option", "choose_candidate", "interview"]
     prompt: str
 
 

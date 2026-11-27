@@ -14,8 +14,13 @@ from langgraph.graph import END, START, StateGraph
 
 from api.agents.bench_matcher import describe_bench_match, match_focus_role
 from api.agents.candidate_finder import describe_ranking, rank_candidates
+from api.agents.interviewer import (
+    QUESTION_COUNT,
+    describe_interview_questions,
+    write_interview_questions,
+)
 from api.agents.project_reader import describe_reading, read_brief
-from api.agents.reviewer import review_technology_plan
+from api.agents.reviewer import review_interview_questions, review_technology_plan
 from api.agents.tech_advisor import (
     build_technology_plan,
     describe_options,
@@ -32,6 +37,8 @@ NodeName = Literal[
     "review_technology_plan",
     "match_bench",
     "find_candidates",
+    "write_interview_questions",
+    "review_interview_questions",
 ]
 AGENT_NODES: tuple[NodeName, ...] = get_args(NodeName)
 
@@ -40,6 +47,10 @@ PICK_TECHNOLOGY_OPTION = HumanGate(
 )
 CHOOSE_CANDIDATE = HumanGate(
     kind="choose_candidate", prompt="Waiting for you: choose a Candidate to interview"
+)
+INTERVIEW = HumanGate(
+    kind="interview",
+    prompt="Waiting for you: interview the Candidate, score each answer 1–5, then decide",
 )
 
 
@@ -103,10 +114,25 @@ def next_step(run: Run) -> NextStep | HumanGate | None:
     if not run.ranked_candidates:
         # The Placeholder Candidate comes in ticket 13.
         return None
-    if run.candidate_to_interview is None:
+    chosen = run.ranked_candidate_to_interview()
+    if chosen is None:
         return CHOOSE_CANDIDATE
-    # Next comes the Interviewer (ticket 07).
-    return None
+    if run.interview_questions is None:
+        return NextStep(
+            "write_interview_questions",
+            HandoffEvent(
+                to="Interviewer",
+                reason=f"to write {QUESTION_COUNT} questions aimed at "
+                f"{chosen.candidate.name}'s weak spots",
+            ),
+        )
+    if run.interview_questions_review is None:
+        return NextStep(
+            "review_interview_questions",
+            HandoffEvent(to="Reviewer", reason="to check the interview questions"),
+        )
+    # Hire, interviewing another Candidate and ending the Run come in tickets 08 and 12.
+    return INTERVIEW
 
 
 def router(run: Run) -> dict[str, Any]:
@@ -189,6 +215,28 @@ async def find_candidates_node(run: Run) -> dict[str, Any]:
     return {"ranked_candidates": ranked}
 
 
+async def write_interview_questions_node(run: Run) -> dict[str, Any]:
+    assert run.technology_plan is not None
+    chosen = run.ranked_candidate_to_interview()
+    assert chosen is not None
+    questions = await write_interview_questions(run.technology_plan, chosen)
+    get_stream_writer()(
+        StepEvent(agent="Interviewer", message=describe_interview_questions(questions))
+    )
+    return {"interview_questions": questions}
+
+
+async def review_interview_questions_node(run: Run) -> dict[str, Any]:
+    assert run.technology_plan is not None and run.interview_questions is not None
+    chosen = run.ranked_candidate_to_interview()
+    assert chosen is not None
+    review = await review_interview_questions(run.technology_plan, chosen, run.interview_questions)
+    get_stream_writer()(
+        ChecklistEvent(agent="Reviewer", title="Interview questions checklist", items=review.items)
+    )
+    return {"interview_questions_review": review}
+
+
 _builder = StateGraph(Run)
 _builder.add_node("router", router)
 _builder.add_node("project_reader", project_reader_node)
@@ -197,6 +245,8 @@ _builder.add_node("build_technology_plan", build_technology_plan_node)
 _builder.add_node("review_technology_plan", review_technology_plan_node)
 _builder.add_node("match_bench", match_bench_node)
 _builder.add_node("find_candidates", find_candidates_node)
+_builder.add_node("write_interview_questions", write_interview_questions_node)
+_builder.add_node("review_interview_questions", review_interview_questions_node)
 _builder.add_edge(START, "router")
 _builder.add_conditional_edges("router", route_from_router, [*AGENT_NODES, END])
 for _node in AGENT_NODES:

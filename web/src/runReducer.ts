@@ -1,7 +1,14 @@
 // The Run state lives here, in one useReducer. The browser holds it and sends it whole with
 // each request (ADR 0001).
 
-import type { Brief, HumanGate, Run, SidePanelEvent, StreamEvent } from "./api/types";
+import type {
+  Brief,
+  HumanGate,
+  InterviewScore,
+  Run,
+  SidePanelEvent,
+  StreamEvent,
+} from "./api/types";
 
 export type RunStatus = "editing" | "running" | "stopped" | "failed";
 
@@ -19,6 +26,8 @@ export type RunAction =
   | { type: "continued"; run: Run }
   | { type: "received"; event: StreamEvent }
   | { type: "failed"; message: string }
+  /** Interview Human Gate: the user scored one answer. Stays in the browser until they decide. */
+  | { type: "scored"; questionIndex: number; score: InterviewScore }
   | { type: "reset" };
 
 export const initialRunAppState: RunAppState = {
@@ -40,6 +49,9 @@ export function newRun(brief: Brief): Run {
     bench_match: null,
     ranked_candidates: null,
     candidate_to_interview: null,
+    interview_questions: null,
+    interview_questions_review: null,
+    interview_scores: null,
   };
 }
 
@@ -67,6 +79,15 @@ export function runReducer(state: RunAppState, action: RunAction): RunAppState {
     }
     case "failed":
       return { ...state, status: "failed", error: action.message };
+    case "scored": {
+      const run = state.run;
+      if (!run?.interview_questions) return state;
+      const scores = run.interview_scores ?? run.interview_questions.questions.map(() => null);
+      const updated = scores.map((score, index) =>
+        index === action.questionIndex ? action.score : score,
+      );
+      return { ...state, run: { ...run, interview_scores: updated } };
+    }
     case "reset":
       return initialRunAppState;
   }

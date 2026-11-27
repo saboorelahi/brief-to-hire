@@ -3,6 +3,8 @@
 from pydantic import BaseModel, Field
 from pydantic_ai import Agent
 
+from api.agents.candidate_finder import RankedCandidate
+from api.agents.interviewer import InterviewQuestions, interview_prompt
 from api.agents.project_reader import ProjectReading
 from api.agents.tech_advisor import TechnologyPlan
 from api.llm_call import call_agent
@@ -38,14 +40,49 @@ class TechnologyPlanCheck(BaseModel):
     )
 
 
+class InterviewQuestionsCheck(BaseModel):
+    """The model's verdict on each checklist item; each field's title is its label."""
+
+    fit_focus_role: CheckResult = Field(
+        title="The questions fit the Focus Role",
+        description="Is every question about the Focus Role's technology and work?",
+    )
+    target_weak_spots: CheckResult = Field(
+        title="They target this Candidate's weak spots",
+        description="Do the questions probe this Candidate's real weak spots for the role "
+        "(the skill gaps and the Candidate Finder's risk), rather than their strengths?",
+    )
+    sample_answers_correct: CheckResult = Field(
+        title="The Sample Answers are correct",
+        description="Is every Sample Answer technically correct and a fair example of a good "
+        "answer? If not, say which question is wrong.",
+    )
+
+
 class ChecklistItem(BaseModel):
     label: str
     passed: bool
     note: str
 
 
+def _checklist_items(check: BaseModel) -> list[ChecklistItem]:
+    """A check's CheckResult fields as checklist items, labelled by each field's title."""
+    items = []
+    for name, field in type(check).model_fields.items():
+        result: CheckResult = getattr(check, name)
+        label = field.title or name
+        items.append(ChecklistItem(label=label, passed=result.passed, note=result.note))
+    return items
+
+
 class TechnologyPlanReview(BaseModel):
     """The Reviewer's checklist for the Technology Plan, in display order."""
+
+    items: list[ChecklistItem]
+
+
+class InterviewQuestionsReview(BaseModel):
+    """The Reviewer's checklist for the interview questions, in display order."""
 
     items: list[ChecklistItem]
 
@@ -84,9 +121,28 @@ async def review_technology_plan(
         output_type=TechnologyPlanCheck,
         model_env_var=MODEL_ENV_VAR,
     )
-    items = []
-    for name, field in TechnologyPlanCheck.model_fields.items():
-        result: CheckResult = getattr(check, name)
-        label = field.title or name
-        items.append(ChecklistItem(label=label, passed=result.passed, note=result.note))
-    return TechnologyPlanReview(items=items)
+    return TechnologyPlanReview(items=_checklist_items(check))
+
+
+_INTERVIEW_QUESTIONS_INSTRUCTIONS = """\
+Check the Interviewer's questions and Sample Answers for this Candidate against each
+checklist item. For a question about the Candidate's past work, a Sample Answer that says
+what a good answer includes is correct.
+"""
+
+
+async def review_interview_questions(
+    technology_plan: TechnologyPlan, chosen: RankedCandidate, questions: InterviewQuestions
+) -> InterviewQuestionsReview:
+    """Task: check the interview questions against the §5.6 checklist."""
+    prompt = "\n\n".join(
+        [interview_prompt(technology_plan, chosen), data_block("interview", questions)]
+    )
+    check = await call_agent(
+        reviewer,
+        prompt,
+        task_instructions=_INTERVIEW_QUESTIONS_INSTRUCTIONS,
+        output_type=InterviewQuestionsCheck,
+        model_env_var=MODEL_ENV_VAR,
+    )
+    return InterviewQuestionsReview(items=_checklist_items(check))
