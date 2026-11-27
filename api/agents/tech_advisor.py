@@ -14,6 +14,8 @@ from api.llm_call import call_agent
 from api.prompt_blocks import brief_block, data_block
 
 MODEL_ENV_VAR = "TECH_ADVISOR_MODEL"
+# Most words in an option's name, not counting '+'.
+NAME_MAX_WORDS = 6
 
 _ROLE = """\
 You are the Tech Advisor in a team of agents that staffs software projects for a software
@@ -30,14 +32,25 @@ tech_advisor = Agent(instructions=_ROLE, name="Tech Advisor")
 
 class TechnologyOption(BaseModel):
     name: str = Field(
-        description="Short name of the option, at most 6 words and no brackets, "
-        "e.g. 'React Native + Node.js + Firebase'."
+        description="Short name of the option: only its 2 to 4 main technologies joined "
+        "with '+', at most 6 words and no brackets, e.g. 'React Native + Node.js + Firebase'."
     )
     summary: str = Field(description="One plain sentence: what each part is used for.")
     why: str = Field(description="One or two plain sentences: why it suits this project.")
     trade_offs: list[str] = Field(
         description="2 or 3 short trade-offs or downsides, in plain words."
     )
+
+    @model_validator(mode="after")
+    def short_name(self) -> Self:
+        # The name is shown on the option card, in the plan and in the Kickoff Summary.
+        words = [word for word in self.name.split() if word != "+"]
+        if len(words) > NAME_MAX_WORDS or any(bracket in self.name for bracket in "()[]"):
+            raise ValueError(
+                f"name '{self.name}' is too long: use only the 2 to 4 main technologies, at "
+                f"most {NAME_MAX_WORDS} words besides '+', and no brackets"
+            )
+        return self
 
 
 class TechnologyOptions(BaseModel):
@@ -62,6 +75,7 @@ async def suggest_options(brief_text: str, reading: ProjectReading) -> Technolog
         task_instructions=_OPTIONS_INSTRUCTIONS,
         output_type=TechnologyOptions,
         model_env_var=MODEL_ENV_VAR,
+        retries=2,  # room to shorten a long option name
     )
 
 
