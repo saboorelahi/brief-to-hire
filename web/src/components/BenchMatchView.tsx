@@ -1,8 +1,13 @@
-import type { BenchMatch, MatchType } from "../api/types";
+import { GraduationCap, UserSearch } from "lucide-react";
+import type { BenchMatch, CloseMatchDecision, MatchType } from "../api/types";
 
 type Props = {
   benchMatch: BenchMatch;
   focusRole: string;
+  /** Close Match Human Gate: the user's choice, once made. */
+  decision: CloseMatchDecision | null;
+  canDecide: boolean;
+  onDecide: (decision: CloseMatchDecision) => void;
 };
 
 const MATCH_STYLES: Record<MatchType, { label: string; className: string }> = {
@@ -20,8 +25,11 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-/** The Bench Matcher's result for the Focus Role: match type, Bench Member and skill gaps. */
-export function BenchMatchView({ benchMatch, focusRole }: Props) {
+/**
+ * The Bench Matcher's result for the Focus Role: match type, Bench Member and skill gaps. For a
+ * Close Match it is also a Human Gate: assign and train the Bench Member, or hire instead.
+ */
+export function BenchMatchView({ benchMatch, focusRole, decision, canDecide, onDecide }: Props) {
   const style = MATCH_STYLES[benchMatch.match_type];
   const member = benchMatch.bench_member;
 
@@ -67,6 +75,51 @@ export function BenchMatchView({ benchMatch, focusRole }: Props) {
           <div className="text-sm">
             <span className="font-medium">Skill gap: </span>
             {benchMatch.skill_gaps.join(", ")}
+          </div>
+        )}
+
+        {benchMatch.match_type === "strong_match" && member && (
+          <p className="text-sm font-medium text-green-800">
+            {member.name} is assigned to the Focus Role. Bench Members are never interviewed.
+          </p>
+        )}
+
+        {benchMatch.match_type === "close_match" && member && (
+          <div className="space-y-2 border-t border-slate-200 pt-3">
+            {decision === null ? (
+              <>
+                <p className="text-sm">
+                  Assign {member.name} and train them on the gap, or hire a Candidate instead?
+                  Bench Members are never interviewed.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={!canDecide}
+                    onClick={() => onDecide("assign_and_train")}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-40"
+                  >
+                    <GraduationCap className="size-4" aria-hidden />
+                    Assign and train {member.name}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canDecide}
+                    onClick={() => onDecide("hire_instead")}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-40"
+                  >
+                    <UserSearch className="size-4" aria-hidden />
+                    Hire a Candidate instead
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p className="text-sm font-medium">
+                {decision === "assign_and_train"
+                  ? `You chose to assign and train ${member.name}.`
+                  : "You chose to hire a Candidate instead."}
+              </p>
+            )}
           </div>
         )}
       </div>

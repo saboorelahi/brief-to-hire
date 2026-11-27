@@ -1,6 +1,12 @@
 import { useEffect, useReducer, useRef } from "react";
 import { ApiError, streamRunStage } from "./api/client";
-import type { InterviewScore, Run, StreamEvent, TechnologyOption } from "./api/types";
+import type {
+  CloseMatchDecision,
+  InterviewScore,
+  Run,
+  StreamEvent,
+  TechnologyOption,
+} from "./api/types";
 import { BenchMatchView } from "./components/BenchMatchView";
 import { BriefForm } from "./components/BriefForm";
 import { CandidateRankingView } from "./components/CandidateRankingView";
@@ -55,6 +61,11 @@ export default function App() {
   /** Human Gate: the pick goes into the Run state, which is sent back to continue. */
   function pickOption(option: TechnologyOption) {
     if (state.run) continueRun({ ...state.run, picked_option: option });
+  }
+
+  /** Close Match Human Gate: assign and train the Bench Member, or hire a Candidate instead. */
+  function decideCloseMatch(decision: CloseMatchDecision) {
+    if (state.run) continueRun({ ...state.run, close_match_decision: decision });
   }
 
   /** Human Gate: the chosen Candidate goes into the Run state, which is sent back to continue. */
@@ -128,6 +139,9 @@ export default function App() {
                   <BenchMatchView
                     benchMatch={run.bench_match}
                     focusRole={run.technology_plan.focus_role}
+                    decision={run.close_match_decision}
+                    canDecide={status === "stopped" && humanGate?.kind === "decide_close_match"}
+                    onDecide={decideCloseMatch}
                   />
                 )}
 

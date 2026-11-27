@@ -24,6 +24,9 @@ InterviewScore = Annotated[int, Field(ge=1, le=5)]
 # An Interview average at or above this is labelled Fit; the label is advice only (§5.6).
 FIT_THRESHOLD = 3.5
 
+# Human Gate: what the user decided about a Close Match.
+CloseMatchDecision = Literal["assign_and_train", "hire_instead"]
+
 # Human Gate: what the user decided after an Interview. Ticket 12 adds ending the Run.
 InterviewDecision = Literal["hire"]
 
@@ -43,6 +46,7 @@ class Run(BaseModel):
     technology_plan: TechnologyPlan | None = None
     technology_plan_review: TechnologyPlanReview | None = None
     bench_match: BenchMatch | None = None
+    close_match_decision: CloseMatchDecision | None = None
     ranked_candidates: list[RankedCandidate] | None = None
     # Human Gate: the id of the Candidate the user chose to interview.
     candidate_to_interview: str | None = None
@@ -61,6 +65,16 @@ class Run(BaseModel):
         if self.project_reading.technology.status == "chosen":
             return self.technology_check
         return self.picked_option
+
+    def focus_role_from_bench(self) -> bool:
+        """Whether a Bench Member fills the Focus Role: a Strong Match, or a Close Match the
+        user chose to assign and train."""
+        match = self.bench_match
+        if match is None:
+            return False
+        return match.match_type == "strong_match" or (
+            match.match_type == "close_match" and self.close_match_decision == "assign_and_train"
+        )
 
     def ranked_candidate_to_interview(self) -> RankedCandidate | None:
         """The ranking entry of the Candidate chosen for the Interview, if any."""
@@ -100,6 +114,14 @@ class Run(BaseModel):
         question_count = len(self.interview_questions.questions) if self.interview_questions else 0
         if len(self.interview_scores) != question_count:
             raise ValueError("interview_scores must have one entry per interview question")
+        return self
+
+    @model_validator(mode="after")
+    def close_match_decision_needs_a_close_match(self) -> Self:
+        if self.close_match_decision is not None and (
+            self.bench_match is None or self.bench_match.match_type != "close_match"
+        ):
+            raise ValueError("close_match_decision is only for a Close Match")
         return self
 
     @model_validator(mode="after")

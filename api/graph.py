@@ -50,6 +50,10 @@ WORK_NODES: tuple[NodeName, ...] = get_args(NodeName)
 PICK_TECHNOLOGY_OPTION = HumanGate(
     kind="pick_technology_option", prompt="Waiting for you: pick a technology option"
 )
+DECIDE_CLOSE_MATCH = HumanGate(
+    kind="decide_close_match",
+    prompt="Waiting for you: assign and train the Bench Member, or hire a Candidate instead?",
+)
 CHOOSE_CANDIDATE = HumanGate(
     kind="choose_candidate", prompt="Waiting for you: choose a Candidate to interview"
 )
@@ -117,16 +121,24 @@ def next_step(run: Run) -> NextStep | HumanGate | None:
                 reason=f"to search the Bench for the Focus Role ({run.technology_plan.focus_role})",
             ),
         )
-    if run.bench_match.match_type != "no_match":
-        # Strong and Close Match come in ticket 10.
-        return None
-    if run.ranked_candidates is None:
-        return NextStep(
-            "find_candidates",
-            HandoffEvent(
-                to="Candidate Finder", reason="because no Bench Member fits the Focus Role"
-            ),
+    match = run.bench_match
+    member_name = match.bench_member.name if match.bench_member else "the Bench Member"
+    if run.focus_role_from_bench():
+        reason = (
+            f"because {member_name} from the Bench is a Strong Match"
+            if match.match_type == "strong_match"
+            else f"because you chose to assign and train {member_name}"
         )
+        return _to_kickoff_summary(run, reason)
+    if match.match_type == "close_match" and run.close_match_decision is None:
+        return DECIDE_CLOSE_MATCH
+    if run.ranked_candidates is None:
+        reason = (
+            f"because you chose to hire instead of training {member_name}"
+            if run.close_match_decision == "hire_instead"
+            else "because no Bench Member fits the Focus Role"
+        )
+        return NextStep("find_candidates", HandoffEvent(to="Candidate Finder", reason=reason))
     if not run.ranked_candidates:
         # The Placeholder Candidate comes in ticket 13.
         return None
@@ -150,12 +162,14 @@ def next_step(run: Run) -> NextStep | HumanGate | None:
     if run.interview_decision is None:
         # Interviewing another Candidate and ending the Run come in ticket 12.
         return INTERVIEW
-    if run.kickoff_summary is None:
-        return NextStep(
-            "write_kickoff_summary",
-            HandoffEvent(to="Kickoff Summary", reason=f"because you hired {chosen.candidate.name}"),
-        )
-    return None  # The Run is finished.
+    return _to_kickoff_summary(run, f"because you hired {chosen.candidate.name}")
+
+
+def _to_kickoff_summary(run: Run, reason: str) -> NextStep | None:
+    """The Run's last step: write the Kickoff Summary, or None once it is written."""
+    if run.kickoff_summary is not None:
+        return None  # The Run is finished.
+    return NextStep("write_kickoff_summary", HandoffEvent(to="Kickoff Summary", reason=reason))
 
 
 def router(run: Run) -> dict[str, Any]:

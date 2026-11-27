@@ -5,11 +5,13 @@ agents' earlier work and the user's decisions. Its Markdown is what the user cop
 """
 
 import calendar
-from datetime import date
+from dataclasses import dataclass
+from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, computed_field
 
+from api.agents.bench_matcher import start_date
 from api.agents.project_reader import ProjectNeed
 from api.agents.tech_advisor import TechnologyCheck
 
@@ -53,7 +55,11 @@ class KickoffSummary(BaseModel):
     filled_by: str
     filled_how: str
     start_date: date
+    # The sentence after the start date, e.g. "… starts in the Focus Role, one month from today."
+    start_note: str
     onboarding_notes: list[str]
+    # Only for a Close Match assigned with training.
+    training_notes: list[str]
     risk_notes: list[str]
 
     @computed_field
@@ -96,21 +102,42 @@ def kickoff_markdown(summary: KickoffSummary) -> str:
         "",
         "## Start date",
         "",
-        f"**{format_day(summary.start_date)}**: {summary.filled_by} starts in the Focus Role, "
-        "one month from today.",
+        f"**{format_day(summary.start_date)}**: {summary.start_note}",
         "",
         "## First-day onboarding notes",
         "",
     ]
     lines += [f"- {note}" for note in summary.onboarding_notes]
+    if summary.training_notes:
+        lines += ["", "## Training notes", ""]
+        lines += [f"- {note}" for note in summary.training_notes]
     lines += ["", "## Risk notes", ""]
     lines += [f"- {note}" for note in summary.risk_notes]
     return "\n".join(lines) + "\n"
 
 
+def _first_name(name: str) -> str:
+    return name.split()[0]
+
+
 def _sentence(text: str) -> str:
     text = text.strip()
     return text if text.endswith((".", "!", "?")) else f"{text}."
+
+
+@dataclass(frozen=True)
+class _Staffing:
+    """How the Focus Role is filled, and the notes that depend on it."""
+
+    name: str
+    filled_how: str
+    start_date: date
+    start_note: str
+    onboarding: list[str]
+    training: list[str]
+    risks: list[str]
+    # The last risk note, about waiting for the start date; None if they start tomorrow.
+    start_risk: str | None
 
 
 def _weakest_spots(run: "Run") -> list[str]:
@@ -126,21 +153,127 @@ def _weakest_spots(run: "Run") -> list[str]:
     return sorted((spot for spot, avg in averages.items() if avg < 3), key=averages.__getitem__)
 
 
-def build_kickoff_summary(run: "Run") -> KickoffSummary:
-    """The Kickoff Summary for a Run whose Interview ended in Hire."""
-    reading, plan = run.project_reading, run.technology_plan
+def _hire_staffing(run: "Run") -> _Staffing:
+    """The Focus Role filled by the Candidate the user hired after the Interview."""
     chosen = run.ranked_candidate_to_interview()
     average, is_fit = run.interview_average(), run.interview_is_fit()
-    assert reading is not None and plan is not None and chosen is not None
-    assert average is not None and is_fit is not None
-
+    assert chosen is not None and average is not None and is_fit is not None
     name = chosen.candidate.name
-    first_name = name.split()[0]
+    first_name = _first_name(name)
     start = hire_start_date()
+
+    weakest = _weakest_spots(run)
+    if weakest:
+        onboarding = (
+            f"Pair {first_name} with a senior teammate on the areas their Interview answers "
+            f"were weakest: {'; '.join(weakest)}."
+        )
+    else:
+        onboarding = (
+            f"{first_name}'s Interview answers scored 3 or more on every weak spot probed; "
+            "check in on them at the end of the first week."
+        )
+    risks = []
+    if not is_fit:
+        risks.append(
+            f"The Interview average was {average:.1f} of 5, which is Not a fit; plan extra "
+            "support for the first weeks."
+        )
+    risks.append(f"From the Candidate Finder: {_sentence(chosen.risk)}")
+
+    return _Staffing(
+        name=name,
+        filled_how=f"hired Candidate, Interview average {average:.1f} of 5 "
+        f"({'Fit' if is_fit else 'Not a fit'})",
+        start_date=start,
+        start_note=f"{name} starts in the Focus Role, one month from today.",
+        onboarding=[onboarding],
+        training=[],
+        risks=risks,
+        start_risk=f"{first_name} starts on {format_day(start)}, one month from today, so work "
+        "on the Focus Role waits until then.",
+    )
+
+
+def _compared_with_hiring(start: date) -> str:
+    """How a Bench Member's start date compares with a hired Candidate's."""
+    hire_start = hire_start_date()
+    days = (hire_start - start).days
+    if days > 0:
+        when = f"{days} day{'s' if days != 1 else ''} sooner than hiring"
+    elif days == 0:
+        when = "the same day a hire would"
+    else:
+        when = f"{-days} day{'s' if days != -1 else ''} later than a hire, with no hiring needed"
+    return f"{when} (a hired Candidate would start {format_day(hire_start)})"
+
+
+def _bench_staffing(run: "Run") -> _Staffing:
+    """The Focus Role filled by the matched Bench Member: a Strong Match, or a Close Match
+    assigned with training."""
+    match = run.bench_match
+    assert match is not None and match.bench_member is not None
+    member = match.bench_member
+    # Worked out again now, in case the Run waited at the Close Match gate past midnight.
+    start = start_date(member)
+    first_name = _first_name(member.name)
+    trained = match.match_type == "close_match"
+
+    if trained:
+        filled_how = f"{member.title} from the Bench, Close Match, assigned with training"
+        onboarding = (
+            f"Start {first_name}'s training on the skill gap in the first week (see Training "
+            "notes)."
+        )
+        training = [
+            f"{gap}: a short course or pairing with a teammate who knows it, in "
+            f"{first_name}'s first two weeks."
+            for gap in match.skill_gaps
+        ] + [
+            f"Check {first_name}'s progress after two weeks, and plan extra support if the gap "
+            "is still open."
+        ]
+        risks = [
+            f"{first_name} has a skill gap ({', '.join(match.skill_gaps)}), so the first weeks "
+            "will be slower while they train."
+        ]
+    else:
+        filled_how = f"{member.title} from the Bench, Strong Match"
+        onboarding = (
+            f"{first_name} already knows how the company works; ask them to review the "
+            "Technology Plan in their first week."
+        )
+        training, risks = [], []
+
+    start_risk = None
+    if start > date.today() + timedelta(days=1):
+        start_risk = (
+            f"{first_name} finishes their current project ({member.current_project}) first and "
+            f"starts on {format_day(start)}, so work on the Focus Role waits until then."
+        )
+    return _Staffing(
+        name=member.name,
+        filled_how=filled_how,
+        start_date=start,
+        start_note=f"{member.name} starts in the Focus Role from the Bench, "
+        f"{_compared_with_hiring(start)}.",
+        onboarding=[onboarding],
+        training=training,
+        risks=risks,
+        start_risk=start_risk,
+    )
+
+
+def build_kickoff_summary(run: "Run") -> KickoffSummary:
+    """The Kickoff Summary for a Run whose Focus Role is filled, from the Bench or by a hire."""
+    reading, plan = run.project_reading, run.technology_plan
+    assert reading is not None and plan is not None
+    staffing = _bench_staffing(run) if run.focus_role_from_bench() else _hire_staffing(run)
+    first_name = _first_name(staffing.name)
     focus = plan.focus_planned_role()
 
     onboarding = [
-        f"Before day one, set up {first_name}'s accounts, repository access and a working "
+        f"Before day one, set up {first_name}'s access to the project and a working "
         f"{plan.technology} development setup.",
         f"Walk {first_name} through the Brief, the Technology Plan and who will fill the "
         "other roles.",
@@ -149,17 +282,7 @@ def build_kickoff_summary(run: "Run") -> KickoffSummary:
         onboarding.append(
             f"Start with the needs the Focus Role works on: {', '.join(focus.covers_needs)}."
         )
-    weakest = _weakest_spots(run)
-    if weakest:
-        onboarding.append(
-            f"Pair {first_name} with a senior teammate on the areas their Interview answers "
-            f"were weakest: {'; '.join(weakest)}."
-        )
-    else:
-        onboarding.append(
-            f"{first_name}'s Interview answers scored 3 or more on every weak spot probed; "
-            "check in on them at the end of the first week."
-        )
+    onboarding += staffing.onboarding
 
     risks = []
     reviews = [
@@ -170,12 +293,7 @@ def build_kickoff_summary(run: "Run") -> KickoffSummary:
         for item in review.items if review else []:
             if not item.passed:
                 risks.append(f"Reviewer concern about the {subject}: {_sentence(item.note)}")
-    if not is_fit:
-        risks.append(
-            f"The Interview average was {average:.1f} of 5, which is Not a fit; plan extra "
-            "support for the first weeks."
-        )
-    risks.append(f"From the Candidate Finder: {_sentence(chosen.risk)}")
+    risks += staffing.risks
     choice = run.technology_choice()
     if isinstance(choice, TechnologyCheck):
         if not choice.makes_sense:
@@ -194,10 +312,8 @@ def build_kickoff_summary(run: "Run") -> KickoffSummary:
             f"{others} more {'person is' if others == 1 else 'people are'} still to be staffed; "
             f"the timeline ({plan.duration}) depends on them joining soon."
         )
-    risks.append(
-        f"{first_name} starts on {format_day(start)}, one month from today, so work on the "
-        "Focus Role waits until then."
-    )
+    if staffing.start_risk:
+        risks.append(staffing.start_risk)
 
     return KickoffSummary(
         project=reading.summary,
@@ -212,10 +328,11 @@ def build_kickoff_summary(run: "Run") -> KickoffSummary:
             for role in plan.roles
         ],
         focus_role=plan.focus_role,
-        filled_by=name,
-        filled_how=f"hired Candidate, Interview average {average:.1f} of 5 "
-        f"({'Fit' if is_fit else 'Not a fit'})",
-        start_date=start,
+        filled_by=staffing.name,
+        filled_how=staffing.filled_how,
+        start_date=staffing.start_date,
+        start_note=staffing.start_note,
         onboarding_notes=onboarding,
+        training_notes=staffing.training,
         risk_notes=risks,
     )

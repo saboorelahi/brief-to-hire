@@ -168,7 +168,11 @@ export type KickoffSummary = {
   filled_how: string;
   /** ISO date the Focus Role is filled from. */
   start_date: string;
+  /** The sentence after the start date. */
+  start_note: string;
   onboarding_notes: string[];
+  /** Only for a Close Match assigned with training. */
+  training_notes: string[];
   risk_notes: string[];
   /** Computed on the server: the whole summary as Markdown, for display, Copy and print. */
   markdown: string;
@@ -190,6 +194,9 @@ export type InterviewScore = 1 | 2 | 3 | 4 | 5;
 /** api/run_state.py: FIT_THRESHOLD, an Interview average at or above this is labelled Fit. */
 export const FIT_THRESHOLD = 3.5;
 
+/** api/run_state.py: CloseMatchDecision, what the user decided about a Close Match. */
+export type CloseMatchDecision = "assign_and_train" | "hire_instead";
+
 /** api/run_state.py: InterviewDecision, what the user decided after an Interview. */
 export type InterviewDecision = "hire";
 
@@ -209,6 +216,8 @@ export type Run = {
   technology_plan: TechnologyPlan | null;
   technology_plan_review: TechnologyPlanReview | null;
   bench_match: BenchMatch | null;
+  /** Human Gate: what the user decided about a Close Match. */
+  close_match_decision: CloseMatchDecision | null;
   ranked_candidates: RankedCandidate[] | null;
   /** Human Gate: the id of the Candidate the user chose to interview. */
   candidate_to_interview: string | null;
@@ -233,7 +242,7 @@ export type ChecklistEvent = {
 };
 /** A point where the Run stops and waits for the user. */
 export type HumanGate = {
-  kind: "pick_technology_option" | "choose_candidate" | "interview";
+  kind: "pick_technology_option" | "decide_close_match" | "choose_candidate" | "interview";
   prompt: string;
 };
 

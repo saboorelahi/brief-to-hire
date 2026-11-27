@@ -166,6 +166,14 @@ class BenchMatch(BaseModel):
     reasoning: str
     skill_gaps: list[str]
 
+    @model_validator(mode="after")
+    def member_only_for_a_match(self) -> Self:
+        # The Run comes back from the browser, so check what the Kickoff Summary relies on.
+        has_member = self.bench_member is not None and self.start_date is not None
+        if has_member != (self.match_type != "no_match"):
+            raise ValueError("a Strong or Close Match needs a Bench Member and a start date")
+        return self
+
 
 _MATCH_INSTRUCTIONS = """\
 Find out whether anyone on the Bench can fill the Focus Role in this Technology Plan.
