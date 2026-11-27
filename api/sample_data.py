@@ -1,4 +1,4 @@
-"""The made-up sample data in data/: sample Briefs and the Bench."""
+"""The made-up sample data in data/: sample Briefs, the Bench and Candidates."""
 
 import json
 from datetime import date
@@ -20,7 +20,7 @@ class SampleBrief(BaseModel):
     text: str
 
 
-class BenchSkill(BaseModel):
+class Skill(BaseModel):
     name: str
     level: Literal["basic", "working", "expert"]
 
@@ -30,7 +30,7 @@ class BenchMember(BaseModel):
     name: str
     title: str
     seniority: Literal["junior", "mid", "senior"]
-    skills: list[BenchSkill]
+    skills: list[Skill]
     available_from: date
     current_project: str
 
@@ -38,6 +38,23 @@ class BenchMember(BaseModel):
 class _BenchFile(BaseModel):
     note: str
     bench_members: list[BenchMember]
+
+
+class Candidate(BaseModel):
+    id: str
+    # Personal details: shown to the user, never given to the Candidate Finder for ranking.
+    name: str
+    location: str
+    # What the Candidate Finder ranks on.
+    headline: str
+    years_experience: int
+    skills: list[Skill]
+    experience_summary: str
+
+
+class _CandidatesFile(BaseModel):
+    note: str
+    candidates: list[Candidate]
 
 
 def _read(name: str) -> object:
@@ -52,6 +69,17 @@ def load_sample_briefs() -> list[SampleBrief]:
 @cache
 def load_bench() -> list[BenchMember]:
     return _BenchFile.model_validate(_read("bench.json")).bench_members
+
+
+@cache
+def load_candidates() -> list[Candidate]:
+    return _CandidatesFile.model_validate(_read("candidates.json")).candidates
+
+
+def candidate_by_id(candidate_id: str) -> Candidate | None:
+    return next(
+        (candidate for candidate in load_candidates() if candidate.id == candidate_id), None
+    )
 
 
 def bench_member_by_id(bench_member_id: str) -> BenchMember | None:

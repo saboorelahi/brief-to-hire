@@ -16,3 +16,10 @@ class ToolStep(BaseModel):
 
 # Agents with tools take this as their deps; each tool reports its call and its result.
 ToolStepSink = Callable[[ToolStep], None]
+
+
+def report_tool_step(
+    sink: ToolStepSink | None, tool: str, phase: Literal["call", "result"], detail: str
+) -> None:
+    if sink:
+        sink(ToolStep(tool=tool, phase=phase, detail=detail))

@@ -1,17 +1,16 @@
 """Bench Matcher: searches the Bench for the Focus Role and reports a Strong, Close or No Match."""
 
-import re
 from datetime import date, timedelta
 from typing import Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 from pydantic_ai import Agent, RunContext
 
-from api.agents.tech_advisor import TechnologyPlan
+from api.agents.tech_advisor import TechnologyPlan, focus_role_prompt
 from api.llm_call import call_agent
-from api.prompt_blocks import data_block
 from api.sample_data import BenchMember, bench_member_by_id, load_bench
-from api.tool_steps import ToolStep, ToolStepSink
+from api.skill_search import matched_skills
+from api.tool_steps import ToolStepSink, report_tool_step
 
 MODEL_ENV_VAR = "BENCH_MATCHER_MODEL"
 MAX_SEARCH_HITS = 6
@@ -59,26 +58,12 @@ class BenchSearchResult(BaseModel):
     hits: list[BenchSearchHit]
 
 
-def _words(text: str) -> set[str]:
-    """Lower-case words, split on spaces and dots, without a "js" word: "Node.js" -> {"node"},
-    "ASP.NET Core" -> {"asp", "net", "core"}, "C++" -> {"c++"}."""
-    words = set(re.split(r"[\s/,().-]+", text.lower()))
-    return {re.sub(r"[^a-z0-9#+]", "", word) for word in words} - {"", "js"}
-
-
-def _matches(keyword: str, skill_name: str) -> bool:
-    """True when every word of `keyword` is in `skill_name`: "Django" finds "Django REST
-    Framework", but "React Native" doesn't find "React" and "SQL" doesn't find "PostgreSQL"."""
-    keyword_words = _words(keyword)
-    return bool(keyword_words) and keyword_words <= _words(skill_name)
-
-
 def search_bench_members(skills: list[str]) -> BenchSearchResult:
     """Bench Members with any of `skills`: those who can start within 30 days first, then by
     matching skills, then by who can start sooner."""
     hits = []
     for member in load_bench():
-        matched = [s.name for s in member.skills if any(_matches(k, s.name) for k in skills)]
+        matched = matched_skills(member.skills, skills)
         if matched:
             hits.append(
                 BenchSearchHit(
@@ -121,11 +106,9 @@ def search_bench(ctx: RunContext[ToolStepSink | None], skills: list[str]) -> Ben
     skill names of 1 to 3 words, e.g. ["React Native", "Node.js", "PostgreSQL"]. Returns
     matching Bench Members, the skills that matched, the day each could start, and whether
     that is within the next 30 days."""
-    if ctx.deps:
-        ctx.deps(ToolStep(tool="search_bench", phase="call", detail=f"skills: {', '.join(skills)}"))
+    report_tool_step(ctx.deps, "search_bench", "call", f"skills: {', '.join(skills)}")
     result = search_bench_members(skills)
-    if ctx.deps:
-        ctx.deps(ToolStep(tool="search_bench", phase="result", detail=result.summary))
+    report_tool_step(ctx.deps, "search_bench", "result", result.summary)
     return result
 
 
@@ -198,14 +181,7 @@ async def match_focus_role(
     technology_plan: TechnologyPlan, on_tool_step: ToolStepSink | None = None
 ) -> BenchMatch:
     """Task: search the Bench for the Focus Role and decide the match."""
-    focus = next(role for role in technology_plan.roles if role.title == technology_plan.focus_role)
-    prompt = "\n\n".join(
-        [
-            f"Focus Role: {focus.title}",
-            data_block("focus_role", focus),
-            f"Technology: {technology_plan.technology}",
-        ]
-    )
+    prompt = focus_role_prompt(technology_plan)
     decision = await call_agent(
         bench_matcher,
         prompt,

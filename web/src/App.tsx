@@ -3,6 +3,7 @@ import { ApiError, streamRunStage } from "./api/client";
 import type { Run, StreamEvent, TechnologyOption } from "./api/types";
 import { BenchMatchView } from "./components/BenchMatchView";
 import { BriefForm } from "./components/BriefForm";
+import { CandidateRankingView } from "./components/CandidateRankingView";
 import { ProjectReadingView } from "./components/ProjectReadingView";
 import { SidePanel } from "./components/SidePanel";
 import { TechnologyOptionsView } from "./components/TechnologyOptionsView";
@@ -51,6 +52,11 @@ export default function App() {
   /** Human Gate: the pick goes into the Run state, which is sent back to continue. */
   function pickOption(option: TechnologyOption) {
     if (state.run) continueRun({ ...state.run, picked_option: option });
+  }
+
+  /** Human Gate: the chosen Candidate goes into the Run state, which is sent back to continue. */
+  function chooseCandidate(candidateId: string) {
+    if (state.run) continueRun({ ...state.run, candidate_to_interview: candidateId });
   }
 
   /** After a failure: re-run from the Run state, which keeps every finished agent's work. */
@@ -102,6 +108,15 @@ export default function App() {
                 <BenchMatchView
                   benchMatch={run.bench_match}
                   focusRole={run.technology_plan.focus_role}
+                />
+              )}
+
+              {run.ranked_candidates && (
+                <CandidateRankingView
+                  ranked={run.ranked_candidates}
+                  chosenId={run.candidate_to_interview}
+                  canChoose={status === "stopped" && humanGate?.kind === "choose_candidate"}
+                  onChoose={chooseCandidate}
                 />
               )}
 

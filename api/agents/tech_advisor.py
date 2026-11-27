@@ -93,6 +93,10 @@ class TechnologyPlan(BaseModel):
     )
     focus_role_reason: str = Field(description="One plain sentence: why this role matters most.")
 
+    def focus_planned_role(self) -> PlannedRole:
+        """The planned role that is the Focus Role (the validator guarantees there is one)."""
+        return next(role for role in self.roles if role.title == self.focus_role)
+
     @computed_field
     @property
     def team_size(self) -> int:
@@ -144,4 +148,16 @@ def describe_technology_plan(technology_plan: TechnologyPlan) -> str:
     return (
         f"Planned {len(technology_plan.roles)} roles, {technology_plan.duration}, "
         f"{technology_plan.team_size} people; Focus Role: {technology_plan.focus_role}"
+    )
+
+
+def focus_role_prompt(technology_plan: TechnologyPlan) -> str:
+    """The Focus Role and technology, for agents that staff the Focus Role."""
+    focus = technology_plan.focus_planned_role()
+    return "\n\n".join(
+        [
+            f"Focus Role: {focus.title}",
+            data_block("focus_role", focus),
+            f"Technology: {technology_plan.technology}",
+        ]
     )

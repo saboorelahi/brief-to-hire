@@ -13,6 +13,7 @@ from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 
 from api.agents.bench_matcher import describe_bench_match, match_focus_role
+from api.agents.candidate_finder import describe_ranking, rank_candidates
 from api.agents.project_reader import describe_reading, read_brief
 from api.agents.reviewer import review_technology_plan
 from api.agents.tech_advisor import (
@@ -30,11 +31,15 @@ NodeName = Literal[
     "build_technology_plan",
     "review_technology_plan",
     "match_bench",
+    "find_candidates",
 ]
 AGENT_NODES: tuple[NodeName, ...] = get_args(NodeName)
 
 PICK_TECHNOLOGY_OPTION = HumanGate(
     kind="pick_technology_option", prompt="Waiting for you: pick a technology option"
+)
+CHOOSE_CANDIDATE = HumanGate(
+    kind="choose_candidate", prompt="Waiting for you: choose a Candidate to interview"
 )
 
 
@@ -85,7 +90,22 @@ def next_step(run: Run) -> NextStep | HumanGate | None:
                 reason=f"to search the Bench for the Focus Role ({run.technology_plan.focus_role})",
             ),
         )
-    # Next: on No Match the Candidate Finder (ticket 06); Strong and Close Match (ticket 10).
+    if run.bench_match.match_type != "no_match":
+        # Strong and Close Match come in ticket 10.
+        return None
+    if run.ranked_candidates is None:
+        return NextStep(
+            "find_candidates",
+            HandoffEvent(
+                to="Candidate Finder", reason="because no Bench Member fits the Focus Role"
+            ),
+        )
+    if not run.ranked_candidates:
+        # The Placeholder Candidate comes in ticket 13.
+        return None
+    if run.candidate_to_interview is None:
+        return CHOOSE_CANDIDATE
+    # Next comes the Interviewer (ticket 07).
     return None
 
 
@@ -108,7 +128,8 @@ def human_gate(run: Run) -> HumanGate | None:
 
 
 # Agent nodes: each calls one agent, updates the Run state and emits one side-panel event.
-# A node may also forward its agent's tool steps as they happen (see match_bench_node).
+# A node may also forward its agent's tool steps as they happen (match_bench_node,
+# find_candidates_node).
 # The router only sends work here once the fields they read are set.
 
 
@@ -157,6 +178,17 @@ async def match_bench_node(run: Run) -> dict[str, Any]:
     return {"bench_match": bench_match}
 
 
+async def find_candidates_node(run: Run) -> dict[str, Any]:
+    assert run.technology_plan is not None
+    write = get_stream_writer()
+    ranked = await rank_candidates(
+        run.technology_plan,
+        on_tool_step=lambda step: write(ToolStepEvent(agent="Candidate Finder", step=step)),
+    )
+    write(StepEvent(agent="Candidate Finder", message=describe_ranking(ranked)))
+    return {"ranked_candidates": ranked}
+
+
 _builder = StateGraph(Run)
 _builder.add_node("router", router)
 _builder.add_node("project_reader", project_reader_node)
@@ -164,6 +196,7 @@ _builder.add_node("suggest_options", suggest_options_node)
 _builder.add_node("build_technology_plan", build_technology_plan_node)
 _builder.add_node("review_technology_plan", review_technology_plan_node)
 _builder.add_node("match_bench", match_bench_node)
+_builder.add_node("find_candidates", find_candidates_node)
 _builder.add_edge(START, "router")
 _builder.add_conditional_edges("router", route_from_router, [*AGENT_NODES, END])
 for _node in AGENT_NODES:

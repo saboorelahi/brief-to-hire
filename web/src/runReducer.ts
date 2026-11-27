@@ -38,6 +38,8 @@ export function newRun(brief: Brief): Run {
     technology_plan: null,
     technology_plan_review: null,
     bench_match: null,
+    ranked_candidates: null,
+    candidate_to_interview: null,
   };
 }
 

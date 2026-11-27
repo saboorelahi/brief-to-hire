@@ -1,0 +1,319 @@
+{
+  "note": "Sample data. Every person, company and place of work here is made up.",
+  "candidates": [
+    {
+      "id": "cand-01",
+      "name": "Zarin Qadeer",
+      "location": "Lahore",
+      "headline": "Backend developer (Node.js)",
+      "years_experience": 7,
+      "skills": [
+        {
+          "name": "Node.js",
+          "level": "expert"
+        },
+        {
+          "name": "Express",
+          "level": "expert"
+        },
+        {
+          "name": "PostgreSQL",
+          "level": "expert"
+        },
+        {
+          "name": "Redis",
+          "level": "working"
+        },
+        {
+          "name": "WebSockets",
+          "level": "working"
+        },
+        {
+          "name": "Stripe",
+          "level": "working"
+        }
+      ],
+      "experience_summary": "Built order and payment APIs for a food delivery start-up, including live order status over WebSockets. Has led a team of three backend developers."
+    },
+    {
+      "id": "cand-02",
+      "name": "Matteo Lindqvist",
+      "location": "Remote (Lisbon)",
+      "headline": "Full-stack developer (React + Node.js)",
+      "years_experience": 4,
+      "skills": [
+        {
+          "name": "React",
+          "level": "expert"
+        },
+        {
+          "name": "Node.js",
+          "level": "working"
+        },
+        {
+          "name": "TypeScript",
+          "level": "working"
+        },
+        {
+          "name": "MongoDB",
+          "level": "working"
+        },
+        {
+          "name": "Firebase",
+          "level": "working"
+        }
+      ],
+      "experience_summary": "Built customer-facing web shops and their Node.js APIs. Mostly front-end focused, with two years of backend work."
+    },
+    {
+      "id": "cand-03",
+      "name": "Ayodele Brandt",
+      "location": "Karachi",
+      "headline": "Backend developer (Python)",
+      "years_experience": 6,
+      "skills": [
+        {
+          "name": "Python",
+          "level": "expert"
+        },
+        {
+          "name": "Django",
+          "level": "expert"
+        },
+        {
+          "name": "PostgreSQL",
+          "level": "expert"
+        },
+        {
+          "name": "Node.js",
+          "level": "basic"
+        },
+        {
+          "name": "Celery",
+          "level": "working"
+        }
+      ],
+      "experience_summary": "Built booking and scheduling systems in Django. Has written a few small Node.js services but works mainly in Python."
+    },
+    {
+      "id": "cand-04",
+      "name": "Hira Sandoval",
+      "location": "Islamabad",
+      "headline": "Junior backend developer (Node.js)",
+      "years_experience": 1,
+      "skills": [
+        {
+          "name": "Node.js",
+          "level": "working"
+        },
+        {
+          "name": "Express",
+          "level": "working"
+        },
+        {
+          "name": "MySQL",
+          "level": "working"
+        },
+        {
+          "name": "JavaScript",
+          "level": "working"
+        }
+      ],
+      "experience_summary": "One year building internal REST APIs at a logistics firm. Keen learner; no experience with payments or real-time features yet."
+    },
+    {
+      "id": "cand-05",
+      "name": "Tobias Okafor-Reed",
+      "location": "Remote (Nairobi)",
+      "headline": "Mobile developer (React Native)",
+      "years_experience": 5,
+      "skills": [
+        {
+          "name": "React Native",
+          "level": "expert"
+        },
+        {
+          "name": "TypeScript",
+          "level": "expert"
+        },
+        {
+          "name": "Firebase",
+          "level": "working"
+        },
+        {
+          "name": "Google Maps SDK",
+          "level": "working"
+        },
+        {
+          "name": "Push notifications",
+          "level": "working"
+        }
+      ],
+      "experience_summary": "Shipped two React Native apps with live map tracking for a ride-hailing company. Comfortable with app store releases."
+    },
+    {
+      "id": "cand-06",
+      "name": "Leena Varkey",
+      "location": "Lahore",
+      "headline": "Mobile developer (Flutter)",
+      "years_experience": 3,
+      "skills": [
+        {
+          "name": "Flutter",
+          "level": "expert"
+        },
+        {
+          "name": "Dart",
+          "level": "expert"
+        },
+        {
+          "name": "Firebase",
+          "level": "working"
+        },
+        {
+          "name": "REST APIs",
+          "level": "working"
+        }
+      ],
+      "experience_summary": "Built Flutter apps for a retail chain's loyalty programme. Has not used React Native."
+    },
+    {
+      "id": "cand-07",
+      "name": "Callum Achebe",
+      "location": "Remote (Manchester)",
+      "headline": "Frontend developer (React)",
+      "years_experience": 5,
+      "skills": [
+        {
+          "name": "React",
+          "level": "expert"
+        },
+        {
+          "name": "TypeScript",
+          "level": "expert"
+        },
+        {
+          "name": "Next.js",
+          "level": "working"
+        },
+        {
+          "name": "Accessibility",
+          "level": "working"
+        }
+      ],
+      "experience_summary": "Builds dashboards and admin screens in React for operations teams."
+    },
+    {
+      "id": "cand-08",
+      "name": "Sana Iqbal-Moreau",
+      "location": "Karachi",
+      "headline": "Data scientist",
+      "years_experience": 4,
+      "skills": [
+        {
+          "name": "Python",
+          "level": "expert"
+        },
+        {
+          "name": "scikit-learn",
+          "level": "expert"
+        },
+        {
+          "name": "Forecasting",
+          "level": "working"
+        },
+        {
+          "name": "SQL",
+          "level": "working"
+        },
+        {
+          "name": "Pandas",
+          "level": "expert"
+        }
+      ],
+      "experience_summary": "Built demand forecasting models for a grocery wholesaler and reported results to managers."
+    },
+    {
+      "id": "cand-09",
+      "name": "Rafael Nwosu",
+      "location": "Islamabad",
+      "headline": "DevOps engineer",
+      "years_experience": 6,
+      "skills": [
+        {
+          "name": "AWS",
+          "level": "expert"
+        },
+        {
+          "name": "Docker",
+          "level": "expert"
+        },
+        {
+          "name": "Kubernetes",
+          "level": "working"
+        },
+        {
+          "name": "Terraform",
+          "level": "working"
+        },
+        {
+          "name": "CI/CD",
+          "level": "expert"
+        }
+      ],
+      "experience_summary": "Runs cloud infrastructure and release pipelines for a payments company."
+    },
+    {
+      "id": "cand-10",
+      "name": "Mei Holloway",
+      "location": "Remote (Singapore)",
+      "headline": "QA automation engineer",
+      "years_experience": 5,
+      "skills": [
+        {
+          "name": "Playwright",
+          "level": "expert"
+        },
+        {
+          "name": "Appium",
+          "level": "working"
+        },
+        {
+          "name": "API testing",
+          "level": "expert"
+        },
+        {
+          "name": "Manual testing",
+          "level": "working"
+        }
+      ],
+      "experience_summary": "Tests web and mobile apps end to end, including payment flows on real devices."
+    },
+    {
+      "id": "cand-11",
+      "name": "Dmitri Fairbanks",
+      "location": "Lahore",
+      "headline": "iOS developer (Swift)",
+      "years_experience": 6,
+      "skills": [
+        {
+          "name": "Swift",
+          "level": "expert"
+        },
+        {
+          "name": "SwiftUI",
+          "level": "working"
+        },
+        {
+          "name": "Core Location",
+          "level": "working"
+        },
+        {
+          "name": "Objective-C",
+          "level": "working"
+        }
+      ],
+      "experience_summary": "Built native iPhone apps with location tracking for a courier company. No Android experience."
+    }
+  ]
+}

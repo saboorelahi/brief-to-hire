@@ -70,7 +70,7 @@ export type TechnologyPlanReview = {
 };
 
 /** api/sample_data.py */
-export type BenchSkill = {
+export type Skill = {
   name: string;
   level: "basic" | "working" | "expert";
 };
@@ -80,10 +80,33 @@ export type BenchMember = {
   name: string;
   title: string;
   seniority: "junior" | "mid" | "senior";
-  skills: BenchSkill[];
+  skills: Skill[];
   /** ISO date, e.g. "2026-11-20". */
   available_from: string;
   current_project: string;
+};
+
+export type Candidate = {
+  id: string;
+  /** Personal details: shown to the user, never given to the Candidate Finder for ranking. */
+  name: string;
+  location: string;
+  headline: string;
+  years_experience: number;
+  skills: Skill[];
+  experience_summary: string;
+};
+
+/** api/agents/candidate_finder.py */
+/** How well a Candidate's skills fit the Focus Role (not the Interview's Fit / Not a fit). */
+export type RankingLevel = "strong" | "good" | "partial";
+
+export type RankedCandidate = {
+  rank: number;
+  candidate: Candidate;
+  ranking_level: RankingLevel;
+  strength: string;
+  risk: string;
 };
 
 /** api/agents/bench_matcher.py */
@@ -122,6 +145,9 @@ export type Run = {
   technology_plan: TechnologyPlan | null;
   technology_plan_review: TechnologyPlanReview | null;
   bench_match: BenchMatch | null;
+  ranked_candidates: RankedCandidate[] | null;
+  /** Human Gate: the id of the Candidate the user chose to interview. */
+  candidate_to_interview: string | null;
 };
 
 /** api/events.py */
@@ -136,7 +162,7 @@ export type ChecklistEvent = {
 };
 /** A point where the Run stops and waits for the user. */
 export type HumanGate = {
-  kind: "pick_technology_option";
+  kind: "pick_technology_option" | "choose_candidate";
   prompt: string;
 };
 
