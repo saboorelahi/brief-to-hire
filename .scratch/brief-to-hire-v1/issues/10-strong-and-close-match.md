@@ -38,3 +38,11 @@
   - **Live on OpenRouter Haiku:** the clinic sample reached a Strong Match (Tamsin Vell, starts tomorrow) and went straight to the Kickoff Summary. An earlier run of the same sample got a Close Match; the model varies.
   - **Close Match from the same Run:** "hire instead" reached the Candidate gate live. In headless Chrome, the gate showed both buttons, and "Assign and train" produced a one-page summary with Training notes.
 - Open question: Bench Members count if they are free within 30 days, but a hire starts one calendar month from today (28–31 days). Near a short month a Bench Member can start a day or two *after* a hire would, and the summary then says "N days later than a hire, with no hiring needed". Leave as is, or change the window to "within one month".
+
+**2026-11-27, tested and deployed (Claude):** three browser runs in headless Chrome, locally and then on https://brief-to-hire.vercel.app (still on the interim OpenRouter key), all reached a one-page Kickoff Summary with Copy working and no browser errors:
+
+- the grocery sample: pick → No Match → Candidates → Interview → Hire, about 45 s;
+- the clinic sample: Close Match → assign and train → Training notes, about 20 s;
+- a typed Angular + Spring Boot Brief: Close Match → hire instead → Candidates → Interview → Hire, about 42 s.
+
+Testing found option names drifting into descriptions or running long. A validator now keeps them to 6 words besides '+' (commit 5065843).
