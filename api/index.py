@@ -4,31 +4,20 @@ Locally: `uvicorn api.index:app --reload --port 8000 --env-file .env`. On Vercel
 `app` runs as a Python function; Vercel-only settings live in `vercel.json`.
 """
 
-import logging
-from collections.abc import AsyncIterator
 from typing import Literal
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
-from api.events import ErrorEvent, RunUpdateEvent, SidePanelEvent
-from api.graph import graph, human_gate
-from api.llm_call import LlmCallError
-from api.run_state import Run
 from api.sample_data import SampleBrief, load_sample_briefs
-
-logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Brief-to-Hire API")
 
 
 class HealthResponse(BaseModel):
     status: Literal["ok"]
-
-
-class RunRequest(BaseModel):
-    run: Run
 
 
 @app.get("/api/health")
@@ -41,39 +30,21 @@ def sample_briefs() -> list[SampleBrief]:
     return load_sample_briefs()
 
 
-def _sse(event: BaseModel) -> str:
-    return f"data: {event.model_dump_json()}\n\n"
-
-
-async def _run_stage_events(run: Run) -> AsyncIterator[str]:
-    """Run the graph from the router to the next Human Gate, streaming its events."""
-    latest = run
-    try:
-        async for mode, chunk in graph.astream(run, stream_mode=["custom", "values"]):
-            if mode == "custom" and isinstance(chunk, SidePanelEvent):
-                yield _sse(chunk)
-            elif mode == "values":
-                latest = Run.model_validate(chunk)
-    except Exception as error:
-        if not isinstance(error, LlmCallError):
-            logger.exception("Run stage failed")
-        message = (
-            str(error)
-            if isinstance(error, LlmCallError)
-            else "Something went wrong on the server. Please try again."
-        )
-        # Keep the work of agents that finished before the failure, so a retry doesn't redo it.
-        yield _sse(RunUpdateEvent(run=latest))
-        yield _sse(ErrorEvent(message=message))
-        return
-    yield _sse(RunUpdateEvent(run=latest, human_gate=human_gate(latest)))
-
-
 @app.post("/api/run")
-async def run_stage(request: RunRequest) -> StreamingResponse:
-    """Take the Run state, run it to the next Human Gate, and stream what happens as SSE."""
+async def run_stage(request: Request) -> StreamingResponse:
+    """Take the Run state, run it to the next Human Gate, and stream what happens as SSE.
+
+    The body is validated with the Pydantic RunRequest model here rather than in the
+    signature, so the agent code loads on the first Run instead of when the API starts.
+    """
+    from api.run_stream import RunRequest, stream_run_stage  # loaded here: see docstring
+
+    try:
+        body = RunRequest.model_validate_json(await request.body())
+    except ValidationError as error:
+        raise RequestValidationError(error.errors()) from error
     return StreamingResponse(
-        _run_stage_events(request.run),
+        stream_run_stage(body.run),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

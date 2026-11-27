@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, TypeAdapter
 
-from api.agents.project_reader import TechnologyStatus
+from api.domain_types import TechnologyStatus
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 

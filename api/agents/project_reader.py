@@ -1,16 +1,13 @@
 """Project Reader: reads the Brief, lists needs and skills, decides chosen or open technology."""
 
-from typing import Literal
-
 from pydantic import BaseModel, Field
 from pydantic_ai import Agent
 
+from api.domain_types import TechnologyStatus
 from api.llm_call import call_agent
 from api.prompt_blocks import brief_block
 
 MODEL_ENV_VAR = "PROJECT_READER_MODEL"
-
-TechnologyStatus = Literal["chosen", "open"]
 
 
 class ProjectNeed(BaseModel):
