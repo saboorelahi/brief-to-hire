@@ -44,6 +44,14 @@ export type TechnologyOptions = {
   options: TechnologyOption[];
 };
 
+/** The Tech Advisor's check of the technology the client chose. */
+export type TechnologyCheck = {
+  technology: string;
+  makes_sense: boolean;
+  assessment: string;
+  risks: string[];
+};
+
 export type PlannedRole = {
   title: string;
   count: number;
@@ -196,6 +204,8 @@ export type Run = {
   technology_options: TechnologyOptions | null;
   /** Human Gate: the option the user picked. */
   picked_option: TechnologyOption | null;
+  /** Technology chosen by the client: the Tech Advisor's check of that choice. */
+  technology_check: TechnologyCheck | null;
   technology_plan: TechnologyPlan | null;
   technology_plan_review: TechnologyPlanReview | null;
   bench_match: BenchMatch | null;

@@ -23,7 +23,9 @@ from api.agents.project_reader import describe_reading, read_brief
 from api.agents.reviewer import review_interview_questions, review_technology_plan
 from api.agents.tech_advisor import (
     build_technology_plan,
+    check_technology,
     describe_options,
+    describe_technology_check,
     describe_technology_plan,
     suggest_options,
 )
@@ -34,6 +36,7 @@ from api.run_state import Run
 NodeName = Literal[
     "project_reader",
     "suggest_options",
+    "check_technology",
     "build_technology_plan",
     "review_technology_plan",
     "match_bench",
@@ -69,25 +72,36 @@ def next_step(run: Run) -> NextStep | HumanGate | None:
         return NextStep(
             "project_reader", HandoffEvent(to="Project Reader", reason="to read the Brief")
         )
-    if run.project_reading.technology.status == "chosen":
-        # The technology-chosen path comes in ticket 09.
-        return None
-    if run.technology_options is None:
-        return NextStep(
-            "suggest_options",
-            HandoffEvent(
-                to="Tech Advisor",
-                reason="because the client left the technology open, to suggest options",
-            ),
-        )
-    if run.picked_option is None:
-        return PICK_TECHNOLOGY_OPTION
+    technology = run.project_reading.technology
+    if technology.status == "chosen":
+        if run.technology_check is None:
+            chosen = technology.chosen_technology or "its technology"
+            return NextStep(
+                "check_technology",
+                HandoffEvent(
+                    to="Tech Advisor",
+                    reason=f"because the client chose {chosen}, to check that choice",
+                ),
+            )
+        technology_name = run.technology_check.technology
+    else:
+        if run.technology_options is None:
+            return NextStep(
+                "suggest_options",
+                HandoffEvent(
+                    to="Tech Advisor",
+                    reason="because the client left the technology open, to suggest options",
+                ),
+            )
+        if run.picked_option is None:
+            return PICK_TECHNOLOGY_OPTION
+        technology_name = run.picked_option.name
     if run.technology_plan is None:
         return NextStep(
             "build_technology_plan",
             HandoffEvent(
                 to="Tech Advisor",
-                reason=f"to build the Technology Plan with {run.picked_option.name}",
+                reason=f"to build the Technology Plan with {technology_name}",
             ),
         )
     if run.technology_plan_review is None:
@@ -182,11 +196,17 @@ async def suggest_options_node(run: Run) -> dict[str, Any]:
     return {"technology_options": options}
 
 
+async def check_technology_node(run: Run) -> dict[str, Any]:
+    assert run.project_reading is not None
+    check = await check_technology(run.brief.text, run.project_reading)
+    get_stream_writer()(StepEvent(agent="Tech Advisor", message=describe_technology_check(check)))
+    return {"technology_check": check}
+
+
 async def build_technology_plan_node(run: Run) -> dict[str, Any]:
-    assert run.project_reading is not None and run.picked_option is not None
-    technology_plan = await build_technology_plan(
-        run.brief.text, run.project_reading, run.picked_option
-    )
+    choice = run.technology_choice()
+    assert run.project_reading is not None and choice is not None
+    technology_plan = await build_technology_plan(run.brief.text, run.project_reading, choice)
     get_stream_writer()(
         StepEvent(agent="Tech Advisor", message=describe_technology_plan(technology_plan))
     )
@@ -194,8 +214,12 @@ async def build_technology_plan_node(run: Run) -> dict[str, Any]:
 
 
 async def review_technology_plan_node(run: Run) -> dict[str, Any]:
+    choice = run.technology_choice()
     assert run.project_reading is not None and run.technology_plan is not None
-    review = await review_technology_plan(run.brief.text, run.project_reading, run.technology_plan)
+    assert choice is not None
+    review = await review_technology_plan(
+        run.brief.text, run.project_reading, choice, run.technology_plan
+    )
     get_stream_writer()(
         ChecklistEvent(agent="Reviewer", title="Technology Plan checklist", items=review.items)
     )
@@ -255,6 +279,7 @@ _builder = StateGraph(Run)
 _builder.add_node("router", router)
 _builder.add_node("project_reader", project_reader_node)
 _builder.add_node("suggest_options", suggest_options_node)
+_builder.add_node("check_technology", check_technology_node)
 _builder.add_node("build_technology_plan", build_technology_plan_node)
 _builder.add_node("review_technology_plan", review_technology_plan_node)
 _builder.add_node("match_bench", match_bench_node)

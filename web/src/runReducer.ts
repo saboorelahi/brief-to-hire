@@ -44,6 +44,7 @@ export function newRun(brief: Brief): Run {
     project_reading: null,
     technology_options: null,
     picked_option: null,
+    technology_check: null,
     technology_plan: null,
     technology_plan_review: null,
     bench_match: null,

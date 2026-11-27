@@ -8,6 +8,7 @@ import { InterviewView } from "./components/InterviewView";
 import { KickoffSummaryView } from "./components/KickoffSummaryView";
 import { ProjectReadingView } from "./components/ProjectReadingView";
 import { SidePanel } from "./components/SidePanel";
+import { TechnologyCheckView } from "./components/TechnologyCheckView";
 import { TechnologyOptionsView } from "./components/TechnologyOptionsView";
 import { TechnologyPlanView } from "./components/TechnologyPlanView";
 import { initialRunAppState, newRun, runReducer } from "./runReducer";
@@ -118,6 +119,8 @@ export default function App() {
                     onPick={pickOption}
                   />
                 )}
+
+                {run.technology_check && <TechnologyCheckView check={run.technology_check} />}
 
                 {run.technology_plan && <TechnologyPlanView plan={run.technology_plan} />}
 

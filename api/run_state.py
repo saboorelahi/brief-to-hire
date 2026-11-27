@@ -9,7 +9,12 @@ from api.agents.candidate_finder import RankedCandidate
 from api.agents.interviewer import InterviewQuestions
 from api.agents.project_reader import ProjectReading
 from api.agents.reviewer import InterviewQuestionsReview, TechnologyPlanReview
-from api.agents.tech_advisor import TechnologyOption, TechnologyOptions, TechnologyPlan
+from api.agents.tech_advisor import (
+    TechnologyCheck,
+    TechnologyOption,
+    TechnologyOptions,
+    TechnologyPlan,
+)
 from api.kickoff_summary import KickoffSummary
 
 BRIEF_MAX_CHARS = 20_000
@@ -33,6 +38,8 @@ class Run(BaseModel):
     technology_options: TechnologyOptions | None = None
     # Human Gate: the option the user picked (whole, so a later ticket can let them edit it).
     picked_option: TechnologyOption | None = None
+    # Technology chosen by the client: the Tech Advisor's check of that choice.
+    technology_check: TechnologyCheck | None = None
     technology_plan: TechnologyPlan | None = None
     technology_plan_review: TechnologyPlanReview | None = None
     bench_match: BenchMatch | None = None
@@ -45,6 +52,15 @@ class Run(BaseModel):
     interview_scores: list[InterviewScore | None] | None = None
     interview_decision: InterviewDecision | None = None
     kickoff_summary: KickoffSummary | None = None
+
+    def technology_choice(self) -> TechnologyOption | TechnologyCheck | None:
+        """The technology to plan with: the picked option when the technology was open, or
+        the checked client choice when it was chosen."""
+        if self.project_reading is None:
+            return None
+        if self.project_reading.technology.status == "chosen":
+            return self.technology_check
+        return self.picked_option
 
     def ranked_candidate_to_interview(self) -> RankedCandidate | None:
         """The ranking entry of the Candidate chosen for the Interview, if any."""

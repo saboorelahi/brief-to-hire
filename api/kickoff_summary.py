@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel, computed_field
 
 from api.agents.project_reader import ProjectNeed
+from api.agents.tech_advisor import TechnologyCheck
 
 if TYPE_CHECKING:
     from api.run_state import Run
@@ -175,9 +176,18 @@ def build_kickoff_summary(run: "Run") -> KickoffSummary:
             "support for the first weeks."
         )
     risks.append(f"From the Candidate Finder: {_sentence(chosen.risk)}")
-    if run.picked_option and run.picked_option.trade_offs:
-        trade_offs = "; ".join(t.strip().rstrip(".") for t in run.picked_option.trade_offs)
-        risks.append(f"Trade-offs of {plan.technology}: {trade_offs}.")
+    choice = run.technology_choice()
+    if isinstance(choice, TechnologyCheck):
+        if not choice.makes_sense:
+            risks.append(
+                f"Tech Advisor concern about the client's choice: {_sentence(choice.assessment)}"
+            )
+        label, points = "Risks of", choice.risks
+    else:
+        label, points = "Trade-offs of", choice.trade_offs if choice else []
+    if points:
+        joined = "; ".join(point.strip().rstrip(".") for point in points)
+        risks.append(f"{label} {plan.technology}: {joined}.")
     others = plan.team_size - 1
     if others > 0:
         risks.append(

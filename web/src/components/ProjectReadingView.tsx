@@ -34,7 +34,10 @@ export function ProjectReadingView({ reading }: Props) {
         <div className="text-sm font-medium">
           Technology:{" "}
           {technology.status === "chosen" ? (
-            <span className="text-blue-700">chosen by the client ({technology.chosen_technology})</span>
+            <span className="text-blue-700">
+              chosen by the client ({technology.chosen_technology}), so the Tech Advisor will
+              check it
+            </span>
           ) : (
             <span className="text-violet-700">open, so the Tech Advisor will suggest options</span>
           )}

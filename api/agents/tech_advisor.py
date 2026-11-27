@@ -1,6 +1,7 @@
-"""Tech Advisor: suggests technology options, then builds the Technology Plan.
+"""Tech Advisor: suggests technology options, or checks the client's chosen technology, then
+builds the Technology Plan.
 
-One agent with two tasks: `suggest_options` and `build_technology_plan`.
+One agent with three tasks: `suggest_options`, `check_technology` and `build_technology_plan`.
 """
 
 from typing import Self
@@ -29,7 +30,7 @@ tech_advisor = Agent(instructions=_ROLE, name="Tech Advisor")
 
 class TechnologyOption(BaseModel):
     name: str = Field(
-        description="Short name of the stack, at most 6 words and no brackets, "
+        description="Short name of the option, at most 6 words and no brackets, "
         "e.g. 'React Native + Node.js + Firebase'."
     )
     summary: str = Field(description="One plain sentence: what each part is used for.")
@@ -69,6 +70,65 @@ def describe_options(options: TechnologyOptions) -> str:
     return f"Suggested {len(options.options)} technology options: {names}"
 
 
+# --- Task: check the client's chosen technology ---------------------------------------------
+
+
+class TechnologyCheck(BaseModel):
+    """The Tech Advisor's check of the technology the client chose."""
+
+    technology: str = Field(
+        description="The client's chosen technology as a short name, at most 6 words "
+        "and no brackets, e.g. 'React + Django + PostgreSQL on AWS'."
+    )
+    makes_sense: bool = Field(
+        description="True if the choice can reasonably do every job the project needs."
+    )
+    assessment: str = Field(
+        description="At most two short plain sentences: whether the choice suits this "
+        "project, and why."
+    )
+    risks: list[str] = Field(
+        min_length=2,
+        max_length=3,
+        description="2 or 3 risks, each one plain sentence of at most 20 words, e.g. a need "
+        "the technology covers poorly or a skill that is hard to find.",
+    )
+
+
+_CHECK_INSTRUCTIONS = """\
+The client has already chosen the technology. Check that the choice makes sense for every
+need the Project Reader found, and point out its risks: needs it covers poorly, pieces it
+leaves out, or skills that are hard to find. The client has decided, so don't propose
+different technology; say plainly if the choice can't do part of the job.
+"""
+
+
+async def check_technology(brief_text: str, reading: ProjectReading) -> TechnologyCheck:
+    """Task: check that the client's chosen technology makes sense, and list its risks."""
+    prompt = f"{brief_block(brief_text)}\n\n{data_block('project_reading', reading)}"
+    return await call_agent(
+        tech_advisor,
+        prompt,
+        task_instructions=_CHECK_INSTRUCTIONS,
+        output_type=TechnologyCheck,
+        model_env_var=MODEL_ENV_VAR,
+    )
+
+
+def describe_technology_check(check: TechnologyCheck) -> str:
+    verdict = "it makes sense" if check.makes_sense else "it has concerns"
+    risks = f"{len(check.risks)} risk" if len(check.risks) == 1 else f"{len(check.risks)} risks"
+    return f"Checked the client's choice ({check.technology}): {verdict}; {risks} noted"
+
+
+def technology_choice_block(choice: TechnologyOption | TechnologyCheck) -> str:
+    """The technology to plan with, for the Tech Advisor and the Reviewer: the option the user
+    picked, or the client's choice with the Tech Advisor's check."""
+    if isinstance(choice, TechnologyOption):
+        return data_block("picked_technology", choice)
+    return data_block("client_chosen_technology", choice)
+
+
 # --- Task: Technology Plan-----------------------------------------------------------------
 
 
@@ -82,7 +142,10 @@ class PlannedRole(BaseModel):
 
 
 class TechnologyPlan(BaseModel):
-    technology: str = Field(description="The technology the plan uses, as picked.")
+    technology: str = Field(
+        description="The short name of the given technology, copied exactly, e.g. "
+        "'React Native + Node.js + Firebase'."
+    )
     roles: list[PlannedRole] = Field(min_length=1, max_length=8)
     duration: str = Field(
         description="Rough time to a first release, 2 to 4 words only, e.g. 'about 4 months'."
@@ -114,7 +177,8 @@ class TechnologyPlan(BaseModel):
 
 
 _TECHNOLOGY_PLAN_INSTRUCTIONS = """\
-Build the Technology Plan for the picked technology:
+Build the Technology Plan for the given technology: picked by the user from your options,
+or chosen by the client and checked by you (staff the roles to handle its risks):
 - the roles the project needs, with how many people in each, their main skills, and which
   of the Project Reader's needs each role works on (every need should be covered);
 - a rough duration to a first release, consistent with any timeline in the Brief;
@@ -124,14 +188,14 @@ Keep the team realistic for the project's size.
 
 
 async def build_technology_plan(
-    brief_text: str, reading: ProjectReading, picked: TechnologyOption
+    brief_text: str, reading: ProjectReading, technology: TechnologyOption | TechnologyCheck
 ) -> TechnologyPlan:
-    """Task: roles, rough size and the Focus Role for the picked technology."""
+    """Task: roles, rough size and the Focus Role for the picked or client-chosen technology."""
     prompt = "\n\n".join(
         [
             brief_block(brief_text),
             data_block("project_reading", reading),
-            data_block("picked_technology", picked),
+            technology_choice_block(technology),
         ]
     )
     return await call_agent(

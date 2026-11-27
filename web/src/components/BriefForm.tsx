@@ -20,8 +20,6 @@ export function BriefForm({ onSubmit }: Props) {
       );
   }, []);
 
-  // Only the technology-open sample is offered until the technology-chosen path exists.
-  const visibleSamples = samples.filter((sample) => sample.technology === "open");
   const trimmed = text.trim();
 
   return (
@@ -40,9 +38,9 @@ export function BriefForm({ onSubmit }: Props) {
         information.
       </p>
 
-      {visibleSamples.length > 0 && (
+      {samples.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          {visibleSamples.map((sample) => (
+          {samples.map((sample) => (
             <button
               key={sample.id}
               type="button"
