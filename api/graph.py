@@ -28,6 +28,7 @@ from api.agents.tech_advisor import (
     suggest_options,
 )
 from api.events import ChecklistEvent, HandoffEvent, HumanGate, StepEvent, ToolStepEvent
+from api.kickoff_summary import build_kickoff_summary
 from api.run_state import Run
 
 NodeName = Literal[
@@ -39,8 +40,9 @@ NodeName = Literal[
     "find_candidates",
     "write_interview_questions",
     "review_interview_questions",
+    "write_kickoff_summary",
 ]
-AGENT_NODES: tuple[NodeName, ...] = get_args(NodeName)
+WORK_NODES: tuple[NodeName, ...] = get_args(NodeName)
 
 PICK_TECHNOLOGY_OPTION = HumanGate(
     kind="pick_technology_option", prompt="Waiting for you: pick a technology option"
@@ -61,8 +63,8 @@ class NextStep:
 
 
 def next_step(run: Run) -> NextStep | HumanGate | None:
-    """The next agent to run, the Human Gate the Run waits at, or None if nothing is built
-    yet for the next step."""
+    """The next node to run, the Human Gate the Run waits at, or None if the Run is finished
+    or nothing is built yet for the next step."""
     if run.project_reading is None:
         return NextStep(
             "project_reader", HandoffEvent(to="Project Reader", reason="to read the Brief")
@@ -131,8 +133,15 @@ def next_step(run: Run) -> NextStep | HumanGate | None:
             "review_interview_questions",
             HandoffEvent(to="Reviewer", reason="to check the interview questions"),
         )
-    # Hire, interviewing another Candidate and ending the Run come in tickets 08 and 12.
-    return INTERVIEW
+    if run.interview_decision is None:
+        # Interviewing another Candidate and ending the Run come in ticket 12.
+        return INTERVIEW
+    if run.kickoff_summary is None:
+        return NextStep(
+            "write_kickoff_summary",
+            HandoffEvent(to="Kickoff Summary", reason=f"because you hired {chosen.candidate.name}"),
+        )
+    return None  # The Run is finished.
 
 
 def router(run: Run) -> dict[str, Any]:
@@ -154,6 +163,7 @@ def human_gate(run: Run) -> HumanGate | None:
 
 
 # Agent nodes: each calls one agent, updates the Run state and emits one side-panel event.
+# The Kickoff Summary node instead calls plain code; the router's handoff to it is its event.
 # A node may also forward its agent's tool steps as they happen (match_bench_node,
 # find_candidates_node).
 # The router only sends work here once the fields they read are set.
@@ -237,6 +247,10 @@ async def review_interview_questions_node(run: Run) -> dict[str, Any]:
     return {"interview_questions_review": review}
 
 
+def write_kickoff_summary_node(run: Run) -> dict[str, Any]:
+    return {"kickoff_summary": build_kickoff_summary(run)}
+
+
 _builder = StateGraph(Run)
 _builder.add_node("router", router)
 _builder.add_node("project_reader", project_reader_node)
@@ -247,9 +261,10 @@ _builder.add_node("match_bench", match_bench_node)
 _builder.add_node("find_candidates", find_candidates_node)
 _builder.add_node("write_interview_questions", write_interview_questions_node)
 _builder.add_node("review_interview_questions", review_interview_questions_node)
+_builder.add_node("write_kickoff_summary", write_kickoff_summary_node)
 _builder.add_edge(START, "router")
-_builder.add_conditional_edges("router", route_from_router, [*AGENT_NODES, END])
-for _node in AGENT_NODES:
+_builder.add_conditional_edges("router", route_from_router, [*WORK_NODES, END])
+for _node in WORK_NODES:
     _builder.add_edge(_node, "router")
 
 graph = _builder.compile()

@@ -16,6 +16,8 @@ AgentName = Literal[
     "Candidate Finder",
     "Interviewer",
 ]
+# Where work can be handed: an agent, or the end of the Run.
+HandoffTarget = AgentName | Literal["Kickoff Summary"]
 
 
 class StepEvent(BaseModel):
@@ -27,10 +29,10 @@ class StepEvent(BaseModel):
 
 
 class HandoffEvent(BaseModel):
-    """Work passing to an agent, with the reason, for the side panel."""
+    """Work passing to an agent or to the Kickoff Summary, with the reason, for the side panel."""
 
     type: Literal["handoff"] = "handoff"
-    to: AgentName
+    to: HandoffTarget
     reason: str
 
 

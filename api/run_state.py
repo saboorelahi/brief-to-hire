@@ -1,6 +1,6 @@
 """The Run state: held by the browser and sent whole with each request (ADR 0001)."""
 
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -10,11 +10,17 @@ from api.agents.interviewer import InterviewQuestions
 from api.agents.project_reader import ProjectReading
 from api.agents.reviewer import InterviewQuestionsReview, TechnologyPlanReview
 from api.agents.tech_advisor import TechnologyOption, TechnologyOptions, TechnologyPlan
+from api.kickoff_summary import KickoffSummary
 
 BRIEF_MAX_CHARS = 20_000
 
 # The user's 1-5 score for one interview answer; the app never grades answers.
 InterviewScore = Annotated[int, Field(ge=1, le=5)]
+# An Interview average at or above this is labelled Fit; the label is advice only (§5.6).
+FIT_THRESHOLD = 3.5
+
+# Human Gate: what the user decided after an Interview. Ticket 12 adds ending the Run.
+InterviewDecision = Literal["hire"]
 
 
 class Brief(BaseModel):
@@ -37,6 +43,8 @@ class Run(BaseModel):
     interview_questions_review: InterviewQuestionsReview | None = None
     # Human Gate: the user's score for each question, in question order (None: not scored).
     interview_scores: list[InterviewScore | None] | None = None
+    interview_decision: InterviewDecision | None = None
+    kickoff_summary: KickoffSummary | None = None
 
     def ranked_candidate_to_interview(self) -> RankedCandidate | None:
         """The ranking entry of the Candidate chosen for the Interview, if any."""
@@ -48,6 +56,18 @@ class Run(BaseModel):
             ),
             None,
         )
+
+    def interview_average(self) -> float | None:
+        """The average of the Interview scores, once every answer is scored."""
+        scores = self.interview_scores
+        if not scores or any(score is None for score in scores):
+            return None
+        return sum(score for score in scores if score is not None) / len(scores)
+
+    def interview_is_fit(self) -> bool | None:
+        """Whether the Interview is labelled Fit, once every answer is scored."""
+        average = self.interview_average()
+        return None if average is None else average >= FIT_THRESHOLD
 
     @model_validator(mode="after")
     def chosen_candidate_is_ranked(self) -> Self:
@@ -64,4 +84,12 @@ class Run(BaseModel):
         question_count = len(self.interview_questions.questions) if self.interview_questions else 0
         if len(self.interview_scores) != question_count:
             raise ValueError("interview_scores must have one entry per interview question")
+        return self
+
+    @model_validator(mode="after")
+    def hire_after_a_scored_interview(self) -> Self:
+        if self.interview_decision == "hire" and (
+            self.interview_questions_review is None or self.interview_average() is None
+        ):
+            raise ValueError("Hire needs a reviewed Interview with every answer scored")
         return self

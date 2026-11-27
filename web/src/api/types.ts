@@ -9,6 +9,9 @@ export type AgentName =
   | "Candidate Finder"
   | "Interviewer";
 
+/** api/events.py: HandoffTarget, where work can be handed: an agent, or the end of the Run. */
+export type HandoffTarget = AgentName | "Kickoff Summary";
+
 /** api/agents/project_reader.py */
 export type TechnologyStatus = "chosen" | "open";
 
@@ -138,6 +141,31 @@ export type BenchMatch = {
   skill_gaps: string[];
 };
 
+/** api/kickoff_summary.py */
+export type TeamRole = {
+  title: string;
+  count: number;
+  is_focus_role: boolean;
+};
+
+export type KickoffSummary = {
+  project: string;
+  needs: ProjectNeed[];
+  technology: string;
+  duration: string;
+  team_size: number;
+  team: TeamRole[];
+  focus_role: string;
+  filled_by: string;
+  filled_how: string;
+  /** ISO date the Focus Role is filled from. */
+  start_date: string;
+  onboarding_notes: string[];
+  risk_notes: string[];
+  /** Computed on the server: the whole summary as Markdown, for display, Copy and print. */
+  markdown: string;
+};
+
 /** api/tool_steps.py */
 export type ToolStep = {
   tool: string;
@@ -150,6 +178,12 @@ export const BRIEF_MAX_CHARS = 20_000;
 
 /** api/run_state.py: InterviewScore, the user's 1–5 score for one answer. */
 export type InterviewScore = 1 | 2 | 3 | 4 | 5;
+
+/** api/run_state.py: FIT_THRESHOLD, an Interview average at or above this is labelled Fit. */
+export const FIT_THRESHOLD = 3.5;
+
+/** api/run_state.py: InterviewDecision, what the user decided after an Interview. */
+export type InterviewDecision = "hire";
 
 /** api/run_state.py */
 export type Brief = {
@@ -172,11 +206,14 @@ export type Run = {
   interview_questions_review: InterviewQuestionsReview | null;
   /** Human Gate: the user's score for each question, in question order (null: not scored). */
   interview_scores: (InterviewScore | null)[] | null;
+  /** Human Gate: what the user decided after the Interview. */
+  interview_decision: InterviewDecision | null;
+  kickoff_summary: KickoffSummary | null;
 };
 
 /** api/events.py */
 export type StepEvent = { type: "step"; agent: AgentName; message: string };
-export type HandoffEvent = { type: "handoff"; to: AgentName; reason: string };
+export type HandoffEvent = { type: "handoff"; to: HandoffTarget; reason: string };
 export type ToolStepEvent = { type: "tool"; agent: AgentName; step: ToolStep };
 export type ChecklistEvent = {
   type: "checklist";

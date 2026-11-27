@@ -5,6 +5,7 @@ import { BenchMatchView } from "./components/BenchMatchView";
 import { BriefForm } from "./components/BriefForm";
 import { CandidateRankingView } from "./components/CandidateRankingView";
 import { InterviewView } from "./components/InterviewView";
+import { KickoffSummaryView } from "./components/KickoffSummaryView";
 import { ProjectReadingView } from "./components/ProjectReadingView";
 import { SidePanel } from "./components/SidePanel";
 import { TechnologyOptionsView } from "./components/TechnologyOptionsView";
@@ -65,6 +66,11 @@ export default function App() {
     dispatch({ type: "scored", questionIndex, score });
   }
 
+  /** Interview Human Gate: Hire sends the Run back to write the Kickoff Summary. */
+  function hire() {
+    if (state.run) continueRun({ ...state.run, interview_decision: "hire" });
+  }
+
   /** After a failure: re-run from the Run state, which keeps every finished agent's work. */
   function tryAgain() {
     if (state.run) continueRun(state.run);
@@ -82,66 +88,73 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-white text-slate-900">
-      <header className="border-b border-slate-200 px-6 py-4">
+      <header className="border-b border-slate-200 px-6 py-4 print:hidden">
         <h1 className="text-xl font-semibold">Brief-to-Hire</h1>
         <p className="text-sm text-slate-600">
           From a client Brief to a staffed role, with a team of AI agents.
         </p>
       </header>
 
-      <main className="mx-auto grid max-w-6xl gap-6 p-6 lg:grid-cols-[1fr_22rem]">
+      {/* Download PDF prints only the Kickoff Summary: everything else is print:hidden. */}
+      <main className="mx-auto grid max-w-6xl gap-6 p-6 lg:grid-cols-[1fr_22rem] print:block print:max-w-none print:p-0">
         <div className="space-y-6">
           {run === null ? (
             <BriefForm onSubmit={startRun} />
           ) : (
             <>
-              <details className="rounded-md border border-slate-200 p-3 text-sm">
-                <summary className="cursor-pointer font-medium">The Brief</summary>
-                <p className="mt-2 whitespace-pre-wrap text-slate-700">{run.brief.text}</p>
-              </details>
+              <div className="space-y-6 print:hidden">
+                <details className="rounded-md border border-slate-200 p-3 text-sm">
+                  <summary className="cursor-pointer font-medium">The Brief</summary>
+                  <p className="mt-2 whitespace-pre-wrap text-slate-700">{run.brief.text}</p>
+                </details>
 
-              {run.project_reading && <ProjectReadingView reading={run.project_reading} />}
+                {run.project_reading && <ProjectReadingView reading={run.project_reading} />}
 
-              {run.technology_options && (
-                <TechnologyOptionsView
-                  options={run.technology_options}
-                  picked={run.picked_option}
-                  canPick={status === "stopped" && humanGate?.kind === "pick_technology_option"}
-                  onPick={pickOption}
-                />
-              )}
+                {run.technology_options && (
+                  <TechnologyOptionsView
+                    options={run.technology_options}
+                    picked={run.picked_option}
+                    canPick={status === "stopped" && humanGate?.kind === "pick_technology_option"}
+                    onPick={pickOption}
+                  />
+                )}
 
-              {run.technology_plan && <TechnologyPlanView plan={run.technology_plan} />}
+                {run.technology_plan && <TechnologyPlanView plan={run.technology_plan} />}
 
-              {run.bench_match && run.technology_plan && (
-                <BenchMatchView
-                  benchMatch={run.bench_match}
-                  focusRole={run.technology_plan.focus_role}
-                />
-              )}
+                {run.bench_match && run.technology_plan && (
+                  <BenchMatchView
+                    benchMatch={run.bench_match}
+                    focusRole={run.technology_plan.focus_role}
+                  />
+                )}
 
-              {run.ranked_candidates && (
-                <CandidateRankingView
-                  ranked={run.ranked_candidates}
-                  chosenId={run.candidate_to_interview}
-                  canChoose={status === "stopped" && humanGate?.kind === "choose_candidate"}
-                  onChoose={chooseCandidate}
-                />
-              )}
+                {run.ranked_candidates && (
+                  <CandidateRankingView
+                    ranked={run.ranked_candidates}
+                    chosenId={run.candidate_to_interview}
+                    canChoose={status === "stopped" && humanGate?.kind === "choose_candidate"}
+                    onChoose={chooseCandidate}
+                  />
+                )}
 
-              {chosenCandidate && run.interview_questions && (
-                <InterviewView
-                  chosen={chosenCandidate}
-                  questions={run.interview_questions}
-                  review={run.interview_questions_review}
-                  scores={run.interview_scores}
-                  canScore={status === "stopped" && humanGate?.kind === "interview"}
-                  onScore={scoreAnswer}
-                />
-              )}
+                {chosenCandidate && run.interview_questions && (
+                  <InterviewView
+                    chosen={chosenCandidate}
+                    questions={run.interview_questions}
+                    review={run.interview_questions_review}
+                    scores={run.interview_scores}
+                    canScore={status === "stopped" && humanGate?.kind === "interview"}
+                    onScore={scoreAnswer}
+                    hired={run.interview_decision === "hire"}
+                    onHire={hire}
+                  />
+                )}
+              </div>
+
+              {run.kickoff_summary && <KickoffSummaryView summary={run.kickoff_summary} />}
 
               {error && (
-                <div role="alert" className="flex items-center justify-between gap-3 rounded-md bg-red-50 p-3 text-sm text-red-800">
+                <div role="alert" className="print:hidden flex items-center justify-between gap-3 rounded-md bg-red-50 p-3 text-sm text-red-800">
                   <span>{error}</span>
                   {status === "failed" && (
                     <button
@@ -159,7 +172,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={startOver}
-                  className="text-sm text-slate-600 underline hover:text-slate-900"
+                  className="text-sm text-slate-600 underline hover:text-slate-900 print:hidden"
                 >
                   Start over with a new Brief
                 </button>
@@ -168,7 +181,14 @@ export default function App() {
           )}
         </div>
 
-        <SidePanel events={sidePanel} running={status === "running"} waitingFor={humanGate?.prompt ?? null} />
+        <div className="print:hidden">
+          <SidePanel
+            events={sidePanel}
+            running={status === "running"}
+            waitingFor={humanGate?.prompt ?? null}
+            finished={status === "stopped" && run?.kickoff_summary != null}
+          />
+        </div>
       </main>
     </div>
   );

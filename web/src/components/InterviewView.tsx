@@ -1,4 +1,5 @@
 import { CircleAlert, MessageSquareText } from "lucide-react";
+import { FIT_THRESHOLD } from "../api/types";
 import type {
   InterviewQuestions,
   InterviewQuestionsReview,
@@ -13,12 +14,12 @@ type Props = {
   scores: (InterviewScore | null)[] | null;
   canScore: boolean;
   onScore: (questionIndex: number, score: InterviewScore) => void;
+  /** Set once the user chose Hire; the Interview is then read-only. */
+  hired: boolean;
+  onHire: () => void;
 };
 
 const SCORE_CHOICES: InterviewScore[] = [1, 2, 3, 4, 5];
-
-/** An average at or above this is labelled Fit (docs/requirements.md §5.6). */
-const FIT_THRESHOLD = 3.5;
 
 /** The average of the answers scored so far, or null if none are. */
 function averageScore(scores: (InterviewScore | null)[]): number | null {
@@ -32,7 +33,16 @@ function averageScore(scores: (InterviewScore | null)[]): number | null {
  * with the Sample Answer and scores it 1–5. The app never grades answers; the Fit label is
  * advice only.
  */
-export function InterviewView({ chosen, questions, review, scores, canScore, onScore }: Props) {
+export function InterviewView({
+  chosen,
+  questions,
+  review,
+  scores,
+  canScore,
+  onScore,
+  hired,
+  onHire,
+}: Props) {
   const currentScores = scores ?? questions.questions.map(() => null);
   const scoredCount = currentScores.filter((score) => score !== null).length;
   const allScored = scoredCount === questions.questions.length;
@@ -135,20 +145,37 @@ export function InterviewView({ chosen, questions, review, scores, canScore, onS
             Fit means an average of {FIT_THRESHOLD} or higher. It's advice only: you decide.
           </span>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {/* Hire comes in ticket 08; interviewing another Candidate and ending the Run in 12. */}
-          {["Hire", "Interview another Candidate", "End the Run"].map((label) => (
+        {hired ? (
+          <p className="text-sm font-medium text-green-800">
+            You hired {chosen.candidate.name}. The Kickoff Summary is below.
+          </p>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
             <button
-              key={label}
               type="button"
-              disabled
-              title="Not built yet"
-              className="rounded-md border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-40"
+              disabled={!canScore || !allScored}
+              onClick={onHire}
+              className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-40"
             >
-              {label}
+              Hire {chosen.candidate.name}
             </button>
-          ))}
-        </div>
+            {/* Interviewing another Candidate and ending the Run come in ticket 12. */}
+            {["Interview another Candidate", "End the Run"].map((label) => (
+              <button
+                key={label}
+                type="button"
+                disabled
+                title="Not built yet"
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-40"
+              >
+                {label}
+              </button>
+            ))}
+            {canScore && !allScored && (
+              <span className="text-xs text-slate-500">Score every answer to decide.</span>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );

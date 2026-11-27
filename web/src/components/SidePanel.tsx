@@ -1,4 +1,13 @@
-import { ArrowRight, CircleCheck, CircleX, CornerDownRight, Hand, Loader2, Wrench } from "lucide-react";
+import {
+  ArrowRight,
+  CircleCheck,
+  CircleX,
+  CornerDownRight,
+  Flag,
+  Hand,
+  Loader2,
+  Wrench,
+} from "lucide-react";
 import type { SidePanelEvent } from "../api/types";
 
 type Props = {
@@ -6,10 +15,12 @@ type Props = {
   running: boolean;
   /** Set when the Run is stopped at a Human Gate, saying what the user should do. */
   waitingFor: string | null;
+  /** Set when the Run has ended with its Kickoff Summary. */
+  finished: boolean;
 };
 
 /** Streams each agent's work live: handoffs with their reasons, steps and checklists. */
-export function SidePanel({ events, running, waitingFor }: Props) {
+export function SidePanel({ events, running, waitingFor, finished }: Props) {
   const last = events.at(-1);
   // An agent is working from its handoff until its result step; tool steps happen meanwhile.
   const lastAgent =
@@ -35,7 +46,15 @@ export function SidePanel({ events, running, waitingFor }: Props) {
         {workingAgent && (
           <li className="flex items-center gap-2 text-slate-500">
             <Loader2 className="size-4 animate-spin" aria-hidden />
-            {workingAgent} is working…
+            {workingAgent === "Kickoff Summary"
+              ? "Writing the Kickoff Summary…"
+              : `${workingAgent} is working…`}
+          </li>
+        )}
+        {finished && (
+          <li className="flex items-start gap-2 font-medium text-green-800">
+            <Flag className="mt-0.5 size-4 shrink-0" aria-hidden />
+            Run finished: the Kickoff Summary is ready
           </li>
         )}
         {waitingFor && !running && (

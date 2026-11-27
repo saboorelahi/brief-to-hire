@@ -1,1 +1,6 @@
 @import "tailwindcss";
+
+/* Download PDF: the Kickoff Summary prints on one page with these margins. */
+@page {
+  margin: 12mm;
+}

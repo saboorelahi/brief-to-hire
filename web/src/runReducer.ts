@@ -52,6 +52,8 @@ export function newRun(brief: Brief): Run {
     interview_questions: null,
     interview_questions_review: null,
     interview_scores: null,
+    interview_decision: null,
+    kickoff_summary: null,
   };
 }
 
