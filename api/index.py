@@ -4,23 +4,19 @@ Locally: `uvicorn api.index:app --reload --port 8000 --env-file .env`. On Vercel
 `app` runs as a Python function; Vercel-only settings live in `vercel.json`.
 """
 
-import json
 import logging
 from collections.abc import AsyncIterator
-from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, TypeAdapter
+from pydantic import BaseModel
 
-from api.agents.project_reader import TechnologyStatus
 from api.events import ErrorEvent, RunUpdateEvent, SidePanelEvent
 from api.graph import graph, human_gate
 from api.llm_call import LlmCallError
 from api.run_state import Run
-
-SAMPLE_BRIEFS_PATH = Path(__file__).resolve().parent.parent / "data" / "sample_briefs.json"
+from api.sample_data import SampleBrief, load_sample_briefs
 
 logger = logging.getLogger(__name__)
 
@@ -29,13 +25,6 @@ app = FastAPI(title="Brief-to-Hire API")
 
 class HealthResponse(BaseModel):
     status: Literal["ok"]
-
-
-class SampleBrief(BaseModel):
-    id: str
-    title: str
-    technology: TechnologyStatus
-    text: str
 
 
 class RunRequest(BaseModel):
@@ -49,8 +38,7 @@ def health() -> HealthResponse:
 
 @app.get("/api/sample-briefs")
 def sample_briefs() -> list[SampleBrief]:
-    raw = json.loads(SAMPLE_BRIEFS_PATH.read_text(encoding="utf-8"))
-    return TypeAdapter(list[SampleBrief]).validate_python(raw)
+    return load_sample_briefs()
 
 
 def _sse(event: BaseModel) -> str:

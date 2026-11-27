@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useRef } from "react";
 import { ApiError, streamRunStage } from "./api/client";
 import type { Run, StreamEvent, TechnologyOption } from "./api/types";
+import { BenchMatchView } from "./components/BenchMatchView";
 import { BriefForm } from "./components/BriefForm";
 import { ProjectReadingView } from "./components/ProjectReadingView";
 import { SidePanel } from "./components/SidePanel";
@@ -96,6 +97,13 @@ export default function App() {
               )}
 
               {run.technology_plan && <TechnologyPlanView plan={run.technology_plan} />}
+
+              {run.bench_match && run.technology_plan && (
+                <BenchMatchView
+                  benchMatch={run.bench_match}
+                  focusRole={run.technology_plan.focus_role}
+                />
+              )}
 
               {error && (
                 <div role="alert" className="flex items-center justify-between gap-3 rounded-md bg-red-50 p-3 text-sm text-red-800">

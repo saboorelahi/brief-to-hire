@@ -1,0 +1,557 @@
+{
+  "note": "Sample data. Every person, company and project here is made up.",
+  "bench_members": [
+    {
+      "id": "bm-01",
+      "name": "Tamsin Vell",
+      "title": "Backend Developer (Python/Django)",
+      "seniority": "senior",
+      "skills": [
+        {
+          "name": "Python",
+          "level": "expert"
+        },
+        {
+          "name": "Django",
+          "level": "expert"
+        },
+        {
+          "name": "Django REST Framework",
+          "level": "expert"
+        },
+        {
+          "name": "PostgreSQL",
+          "level": "expert"
+        },
+        {
+          "name": "Celery",
+          "level": "working"
+        },
+        {
+          "name": "AWS",
+          "level": "working"
+        }
+      ],
+      "available_from": "2026-11-20",
+      "current_project": "Between projects (last: Larkfield Insurance claims portal)"
+    },
+    {
+      "id": "bm-02",
+      "name": "Oren Paskell",
+      "title": "Full-stack Developer (React + Django)",
+      "seniority": "mid",
+      "skills": [
+        {
+          "name": "React",
+          "level": "expert"
+        },
+        {
+          "name": "TypeScript",
+          "level": "working"
+        },
+        {
+          "name": "Django",
+          "level": "working"
+        },
+        {
+          "name": "Python",
+          "level": "working"
+        },
+        {
+          "name": "PostgreSQL",
+          "level": "working"
+        },
+        {
+          "name": "Jest",
+          "level": "working"
+        }
+      ],
+      "available_from": "2027-02-08",
+      "current_project": "Ashby Libraries booking site"
+    },
+    {
+      "id": "bm-03",
+      "name": "Ilsa Brannock",
+      "title": "Frontend Developer (React)",
+      "seniority": "senior",
+      "skills": [
+        {
+          "name": "React",
+          "level": "expert"
+        },
+        {
+          "name": "TypeScript",
+          "level": "expert"
+        },
+        {
+          "name": "Next.js",
+          "level": "working"
+        },
+        {
+          "name": "CSS",
+          "level": "expert"
+        },
+        {
+          "name": "Accessibility",
+          "level": "expert"
+        }
+      ],
+      "available_from": "2027-01-25",
+      "current_project": "Corrow Bank marketing site"
+    },
+    {
+      "id": "bm-04",
+      "name": "Kerrin Haldane",
+      "title": "Backend Developer (Java/Spring)",
+      "seniority": "senior",
+      "skills": [
+        {
+          "name": "Java",
+          "level": "expert"
+        },
+        {
+          "name": "Spring Boot",
+          "level": "expert"
+        },
+        {
+          "name": "Kafka",
+          "level": "working"
+        },
+        {
+          "name": "Oracle",
+          "level": "working"
+        },
+        {
+          "name": "REST APIs",
+          "level": "expert"
+        }
+      ],
+      "available_from": "2027-02-15",
+      "current_project": "Ferncastle Rail ticketing platform"
+    },
+    {
+      "id": "bm-05",
+      "name": "Maelis Ortwin",
+      "title": ".NET Developer",
+      "seniority": "senior",
+      "skills": [
+        {
+          "name": "C#",
+          "level": "expert"
+        },
+        {
+          "name": "ASP.NET Core",
+          "level": "expert"
+        },
+        {
+          "name": "SQL Server",
+          "level": "expert"
+        },
+        {
+          "name": "Azure",
+          "level": "working"
+        },
+        {
+          "name": "SignalR",
+          "level": "working"
+        }
+      ],
+      "available_from": "2027-03-01",
+      "current_project": "Brightwater Utilities billing system"
+    },
+    {
+      "id": "bm-06",
+      "name": "Dovan Reyl",
+      "title": "DevOps Engineer",
+      "seniority": "mid",
+      "skills": [
+        {
+          "name": "AWS",
+          "level": "expert"
+        },
+        {
+          "name": "Terraform",
+          "level": "expert"
+        },
+        {
+          "name": "Docker",
+          "level": "expert"
+        },
+        {
+          "name": "Kubernetes",
+          "level": "working"
+        },
+        {
+          "name": "GitHub Actions",
+          "level": "expert"
+        }
+      ],
+      "available_from": "2026-11-24",
+      "current_project": "Between projects (last: Pellmoor Logistics cloud move)"
+    },
+    {
+      "id": "bm-07",
+      "name": "Sunniva Achterberg",
+      "title": "QA Engineer",
+      "seniority": "mid",
+      "skills": [
+        {
+          "name": "Manual testing",
+          "level": "expert"
+        },
+        {
+          "name": "Playwright",
+          "level": "working"
+        },
+        {
+          "name": "Selenium",
+          "level": "working"
+        },
+        {
+          "name": "API testing",
+          "level": "working"
+        }
+      ],
+      "available_from": "2026-11-23",
+      "current_project": "Between projects (last: Ostrava Clinics patient app)"
+    },
+    {
+      "id": "bm-08",
+      "name": "Pell Okonkwo-Vance",
+      "title": "Data Engineer",
+      "seniority": "senior",
+      "skills": [
+        {
+          "name": "Python",
+          "level": "expert"
+        },
+        {
+          "name": "Apache Spark",
+          "level": "expert"
+        },
+        {
+          "name": "Airflow",
+          "level": "expert"
+        },
+        {
+          "name": "SQL",
+          "level": "expert"
+        },
+        {
+          "name": "AWS Glue",
+          "level": "working"
+        }
+      ],
+      "available_from": "2027-01-10",
+      "current_project": "Tolland Retail sales data platform"
+    },
+    {
+      "id": "bm-09",
+      "name": "Rhosyn Tafari",
+      "title": "Data Scientist",
+      "seniority": "mid",
+      "skills": [
+        {
+          "name": "Python",
+          "level": "expert"
+        },
+        {
+          "name": "scikit-learn",
+          "level": "expert"
+        },
+        {
+          "name": "PyTorch",
+          "level": "working"
+        },
+        {
+          "name": "SQL",
+          "level": "working"
+        },
+        {
+          "name": "Forecasting",
+          "level": "working"
+        }
+      ],
+      "available_from": "2026-11-26",
+      "current_project": "Between projects (last: Harrowgate Energy demand forecast)"
+    },
+    {
+      "id": "bm-10",
+      "name": "Corvin Ashdale",
+      "title": "UX/UI Designer",
+      "seniority": "senior",
+      "skills": [
+        {
+          "name": "Figma",
+          "level": "expert"
+        },
+        {
+          "name": "User research",
+          "level": "expert"
+        },
+        {
+          "name": "Design systems",
+          "level": "working"
+        },
+        {
+          "name": "Prototyping",
+          "level": "expert"
+        }
+      ],
+      "available_from": "2026-11-25",
+      "current_project": "Between projects (last: Quarry Lane Council services site)"
+    },
+    {
+      "id": "bm-11",
+      "name": "Linnea Varga",
+      "title": "Delivery Manager",
+      "seniority": "senior",
+      "skills": [
+        {
+          "name": "Agile delivery",
+          "level": "expert"
+        },
+        {
+          "name": "Scrum",
+          "level": "expert"
+        },
+        {
+          "name": "Stakeholder management",
+          "level": "expert"
+        },
+        {
+          "name": "Jira",
+          "level": "working"
+        }
+      ],
+      "available_from": "2026-11-20",
+      "current_project": "Between projects (last: Corrow Bank onboarding programme)"
+    },
+    {
+      "id": "bm-12",
+      "name": "Thaddeus Mbeki-Orr",
+      "title": "PHP Developer (Laravel)",
+      "seniority": "mid",
+      "skills": [
+        {
+          "name": "PHP",
+          "level": "expert"
+        },
+        {
+          "name": "Laravel",
+          "level": "expert"
+        },
+        {
+          "name": "MySQL",
+          "level": "expert"
+        },
+        {
+          "name": "Vue.js",
+          "level": "working"
+        }
+      ],
+      "available_from": "2026-11-27",
+      "current_project": "Between projects (last: Kestrel Events ticket shop)"
+    },
+    {
+      "id": "bm-13",
+      "name": "Yara Feldstrom",
+      "title": "Junior Frontend Developer",
+      "seniority": "junior",
+      "skills": [
+        {
+          "name": "JavaScript",
+          "level": "working"
+        },
+        {
+          "name": "HTML and CSS",
+          "level": "working"
+        },
+        {
+          "name": "React",
+          "level": "basic"
+        }
+      ],
+      "available_from": "2026-11-20",
+      "current_project": "Between projects (graduate programme)"
+    },
+    {
+      "id": "bm-14",
+      "name": "Bastian Quill",
+      "title": "Backend Developer (Python/FastAPI)",
+      "seniority": "mid",
+      "skills": [
+        {
+          "name": "Python",
+          "level": "expert"
+        },
+        {
+          "name": "FastAPI",
+          "level": "expert"
+        },
+        {
+          "name": "PostgreSQL",
+          "level": "working"
+        },
+        {
+          "name": "Redis",
+          "level": "working"
+        },
+        {
+          "name": "WebSockets",
+          "level": "basic"
+        }
+      ],
+      "available_from": "2027-01-20",
+      "current_project": "Mardale Health appointment API"
+    },
+    {
+      "id": "bm-15",
+      "name": "Noor Halvadi",
+      "title": "Salesforce Developer",
+      "seniority": "mid",
+      "skills": [
+        {
+          "name": "Apex",
+          "level": "expert"
+        },
+        {
+          "name": "Salesforce Lightning",
+          "level": "expert"
+        },
+        {
+          "name": "SOQL",
+          "level": "working"
+        }
+      ],
+      "available_from": "2026-11-25",
+      "current_project": "Between projects (last: Pellmoor Logistics CRM)"
+    },
+    {
+      "id": "bm-16",
+      "name": "Edda Kristoff",
+      "title": "Security Engineer",
+      "seniority": "senior",
+      "skills": [
+        {
+          "name": "Application security",
+          "level": "expert"
+        },
+        {
+          "name": "Penetration testing",
+          "level": "expert"
+        },
+        {
+          "name": "OWASP",
+          "level": "expert"
+        },
+        {
+          "name": "PCI DSS",
+          "level": "working"
+        }
+      ],
+      "available_from": "2027-02-01",
+      "current_project": "Corrow Bank security review"
+    },
+    {
+      "id": "bm-17",
+      "name": "Ferris Lomond",
+      "title": "Backend Developer (Go)",
+      "seniority": "senior",
+      "skills": [
+        {
+          "name": "Go",
+          "level": "expert"
+        },
+        {
+          "name": "gRPC",
+          "level": "expert"
+        },
+        {
+          "name": "PostgreSQL",
+          "level": "working"
+        },
+        {
+          "name": "Kubernetes",
+          "level": "working"
+        }
+      ],
+      "available_from": "2027-04-01",
+      "current_project": "Tolland Retail stock service"
+    },
+    {
+      "id": "bm-18",
+      "name": "Ottilie Marsh",
+      "title": "Business Analyst",
+      "seniority": "mid",
+      "skills": [
+        {
+          "name": "Requirements analysis",
+          "level": "expert"
+        },
+        {
+          "name": "Process mapping",
+          "level": "expert"
+        },
+        {
+          "name": "SQL",
+          "level": "basic"
+        }
+      ],
+      "available_from": "2026-11-23",
+      "current_project": "Between projects (last: Quarry Lane Council permits)"
+    },
+    {
+      "id": "bm-19",
+      "name": "Jarek Svoboda-Lin",
+      "title": "Cloud Architect (Azure)",
+      "seniority": "senior",
+      "skills": [
+        {
+          "name": "Azure",
+          "level": "expert"
+        },
+        {
+          "name": "Solution architecture",
+          "level": "expert"
+        },
+        {
+          "name": "Azure Functions",
+          "level": "working"
+        },
+        {
+          "name": "Cosmos DB",
+          "level": "working"
+        }
+      ],
+      "available_from": "2027-03-15",
+      "current_project": "Brightwater Utilities cloud migration"
+    },
+    {
+      "id": "bm-20",
+      "name": "Wren Calloway",
+      "title": "Full-stack Developer (Angular + Java)",
+      "seniority": "mid",
+      "skills": [
+        {
+          "name": "Angular",
+          "level": "expert"
+        },
+        {
+          "name": "TypeScript",
+          "level": "working"
+        },
+        {
+          "name": "Java",
+          "level": "working"
+        },
+        {
+          "name": "Spring Boot",
+          "level": "working"
+        }
+      ],
+      "available_from": "2026-11-26",
+      "current_project": "Between projects (last: Ferncastle Rail staff portal)"
+    }
+  ]
+}

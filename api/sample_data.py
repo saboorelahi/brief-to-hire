@@ -1,0 +1,58 @@
+"""The made-up sample data in data/: sample Briefs and the Bench."""
+
+import json
+from datetime import date
+from functools import cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, TypeAdapter
+
+from api.agents.project_reader import TechnologyStatus
+
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+
+
+class SampleBrief(BaseModel):
+    id: str
+    title: str
+    technology: TechnologyStatus
+    text: str
+
+
+class BenchSkill(BaseModel):
+    name: str
+    level: Literal["basic", "working", "expert"]
+
+
+class BenchMember(BaseModel):
+    id: str
+    name: str
+    title: str
+    seniority: Literal["junior", "mid", "senior"]
+    skills: list[BenchSkill]
+    available_from: date
+    current_project: str
+
+
+class _BenchFile(BaseModel):
+    note: str
+    bench_members: list[BenchMember]
+
+
+def _read(name: str) -> object:
+    return json.loads((DATA_DIR / name).read_text(encoding="utf-8"))
+
+
+@cache
+def load_sample_briefs() -> list[SampleBrief]:
+    return TypeAdapter(list[SampleBrief]).validate_python(_read("sample_briefs.json"))
+
+
+@cache
+def load_bench() -> list[BenchMember]:
+    return _BenchFile.model_validate(_read("bench.json")).bench_members
+
+
+def bench_member_by_id(bench_member_id: str) -> BenchMember | None:
+    return next((member for member in load_bench() if member.id == bench_member_id), None)

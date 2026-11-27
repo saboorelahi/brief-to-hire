@@ -2,6 +2,7 @@
 
 from pydantic import BaseModel, Field
 
+from api.agents.bench_matcher import BenchMatch
 from api.agents.project_reader import ProjectReading
 from api.agents.reviewer import TechnologyPlanReview
 from api.agents.tech_advisor import TechnologyOption, TechnologyOptions, TechnologyPlan
@@ -21,3 +22,4 @@ class Run(BaseModel):
     picked_option: TechnologyOption | None = None
     technology_plan: TechnologyPlan | None = None
     technology_plan_review: TechnologyPlanReview | None = None
+    bench_match: BenchMatch | None = None

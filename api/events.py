@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from api.agents.reviewer import ChecklistItem
 from api.run_state import Run
+from api.tool_steps import ToolStep
 
 AgentName = Literal[
     "Project Reader",
@@ -31,6 +32,14 @@ class HandoffEvent(BaseModel):
     type: Literal["handoff"] = "handoff"
     to: AgentName
     reason: str
+
+
+class ToolStepEvent(BaseModel):
+    """A tool call an agent made, or its result, for the side panel."""
+
+    type: Literal["tool"] = "tool"
+    agent: AgentName
+    step: ToolStep
 
 
 class ChecklistEvent(BaseModel):
@@ -64,4 +73,4 @@ class ErrorEvent(BaseModel):
     message: str
 
 
-SidePanelEvent = StepEvent | HandoffEvent | ChecklistEvent
+SidePanelEvent = StepEvent | HandoffEvent | ToolStepEvent | ChecklistEvent

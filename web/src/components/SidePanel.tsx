@@ -1,4 +1,4 @@
-import { ArrowRight, CircleCheck, CircleX, Hand, Loader2 } from "lucide-react";
+import { ArrowRight, CircleCheck, CircleX, CornerDownRight, Hand, Loader2, Wrench } from "lucide-react";
 import type { SidePanelEvent } from "../api/types";
 
 type Props = {
@@ -11,7 +11,10 @@ type Props = {
 /** Streams each agent's work live: handoffs with their reasons, steps and checklists. */
 export function SidePanel({ events, running, waitingFor }: Props) {
   const last = events.at(-1);
-  const workingAgent = running && last?.type === "handoff" ? last.to : null;
+  // An agent is working from its handoff until its result step; tool steps happen meanwhile.
+  const lastAgent =
+    last?.type === "handoff" ? last.to : last?.type === "tool" ? last.agent : null;
+  const workingAgent = running ? lastAgent : null;
 
   return (
     <aside className="h-fit rounded-lg border border-slate-200 bg-slate-50 p-4">
@@ -64,6 +67,20 @@ function SidePanelEntry({ event }: { event: SidePanelEvent }) {
           <span>
             <span className="font-medium">{event.agent}:</span> {event.message}
           </span>
+        </div>
+      );
+    case "tool":
+      return event.step.phase === "call" ? (
+        <div className="flex items-start gap-2 pl-6 text-slate-600">
+          <Wrench className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span className="font-mono text-xs">
+            {event.step.tool}({event.step.detail})
+          </span>
+        </div>
+      ) : (
+        <div className="flex items-start gap-2 pl-6 text-slate-600">
+          <CornerDownRight className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span className="text-xs">{event.step.detail}</span>
         </div>
       );
     case "checklist":

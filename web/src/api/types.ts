@@ -69,6 +69,40 @@ export type TechnologyPlanReview = {
   items: ChecklistItem[];
 };
 
+/** api/sample_data.py */
+export type BenchSkill = {
+  name: string;
+  level: "basic" | "working" | "expert";
+};
+
+export type BenchMember = {
+  id: string;
+  name: string;
+  title: string;
+  seniority: "junior" | "mid" | "senior";
+  skills: BenchSkill[];
+  /** ISO date, e.g. "2026-11-20". */
+  available_from: string;
+  current_project: string;
+};
+
+/** api/agents/bench_matcher.py */
+export type MatchType = "strong_match" | "close_match" | "no_match";
+
+export type BenchMatch = {
+  match_type: MatchType;
+  bench_member: BenchMember | null;
+  reasoning: string;
+  skill_gaps: string[];
+};
+
+/** api/tool_steps.py */
+export type ToolStep = {
+  tool: string;
+  phase: "call" | "result";
+  detail: string;
+};
+
 /** api/run_state.py: BRIEF_MAX_CHARS */
 export const BRIEF_MAX_CHARS = 20_000;
 
@@ -85,11 +119,13 @@ export type Run = {
   picked_option: TechnologyOption | null;
   technology_plan: TechnologyPlan | null;
   technology_plan_review: TechnologyPlanReview | null;
+  bench_match: BenchMatch | null;
 };
 
 /** api/events.py */
 export type StepEvent = { type: "step"; agent: AgentName; message: string };
 export type HandoffEvent = { type: "handoff"; to: AgentName; reason: string };
+export type ToolStepEvent = { type: "tool"; agent: AgentName; step: ToolStep };
 export type ChecklistEvent = {
   type: "checklist";
   agent: AgentName;
@@ -105,10 +141,10 @@ export type HumanGate = {
 export type RunUpdateEvent = { type: "run"; run: Run; human_gate: HumanGate | null };
 export type ErrorEvent = { type: "error"; message: string };
 
-export type SidePanelEvent = StepEvent | HandoffEvent | ChecklistEvent;
+export type SidePanelEvent = StepEvent | HandoffEvent | ToolStepEvent | ChecklistEvent;
 export type StreamEvent = SidePanelEvent | RunUpdateEvent | ErrorEvent;
 
-/** api/index.py */
+/** api/sample_data.py */
 export type SampleBrief = {
   id: string;
   title: string;

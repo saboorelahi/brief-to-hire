@@ -87,7 +87,7 @@ flowchart TD
 ### 5.4 Staff from the Bench first
 
 - The Bench is a sample list of about 20 made-up Bench Members. Each has a name, title, seniority, skills with levels, an available-from date and a current project.
-- The Bench Matcher searches the Bench with a tool and reports one of three results:
+- The Bench Matcher searches the Bench with a tool and reports one of three results. Only Bench Members free to start by tomorrow can be a match:
   - **Strong Match:** the Bench Member is assigned and starts tomorrow. The Run goes to the Kickoff Summary.
   - **Close Match:** the app shows the skill gap and the user chooses to assign and train (starts tomorrow, with training notes in the Kickoff Summary) or to hire instead.
   - **No Match:** the Run moves on to Candidates.

@@ -37,6 +37,7 @@ export function newRun(brief: Brief): Run {
     picked_option: null,
     technology_plan: null,
     technology_plan_review: null,
+    bench_match: null,
   };
 }
 
@@ -52,6 +53,7 @@ export function runReducer(state: RunAppState, action: RunAction): RunAppState {
       switch (event.type) {
         case "step":
         case "handoff":
+        case "tool":
         case "checklist":
           return { ...state, sidePanel: [...state.sidePanel, event] };
         case "run":

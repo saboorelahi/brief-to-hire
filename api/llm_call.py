@@ -6,6 +6,7 @@ message to the browser as an ErrorEvent, so a Run always ends with a clear messa
 """
 
 import logging
+from typing import Any
 
 from pydantic_ai import Agent
 from pydantic_ai.exceptions import (
@@ -23,6 +24,7 @@ from pydantic_ai.exceptions import (
 )
 
 from api.model_factory import ModelConfigError, build_model
+from api.tool_steps import ToolStepSink
 
 LLM_CALL_TIMEOUT_SECONDS = 60
 
@@ -66,16 +68,18 @@ def _user_message(agent_name: str, error: Exception) -> str:
 
 
 async def call_agent[OutputT](
-    agent: Agent[None, str],
+    agent: Agent[Any, str],
     prompt: str,
     *,
     task_instructions: str,
     output_type: type[OutputT],
     model_env_var: str,
     retries: int | None = None,
+    on_tool_step: ToolStepSink | None = None,
 ) -> OutputT:
     """Run one task of `agent`: its role instructions plus `task_instructions`, returning
-    `output_type`, with the model named by `model_env_var`."""
+    `output_type`, with the model named by `model_env_var`. An agent with tools reports
+    each tool call and result to `on_tool_step`."""
     agent_name = agent.name or "agent"
     try:
         model = build_model(model_env_var)
@@ -85,6 +89,7 @@ async def call_agent[OutputT](
             instructions=task_instructions,
             output_type=output_type,
             retries=retries,
+            deps=on_tool_step,
             timeout=LLM_CALL_TIMEOUT_SECONDS,
         )
     except Exception as error:
