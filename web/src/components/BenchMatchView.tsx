@@ -46,9 +46,13 @@ export function BenchMatchView({ benchMatch, focusRole }: Props) {
               {member.name} · {member.title}
             </div>
             <div className="text-slate-600">
-              {member.seniority} · available from {dateFormat.format(new Date(member.available_from))}{" "}
-              · {member.current_project}
+              {member.seniority} · {member.current_project}
             </div>
+            {benchMatch.start_date && (
+              <div className="mt-1 font-medium">
+                Can start: {dateFormat.format(new Date(benchMatch.start_date))}
+              </div>
+            )}
             <div className="mt-2 flex flex-wrap gap-1">
               {member.skills.map((skill, index) => (
                 <span key={index} className="rounded bg-white px-2 py-0.5 text-xs text-slate-700 ring-1 ring-slate-200">

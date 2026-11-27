@@ -92,6 +92,8 @@ export type MatchType = "strong_match" | "close_match" | "no_match";
 export type BenchMatch = {
   match_type: MatchType;
   bench_member: BenchMember | null;
+  /** ISO date the Bench Member starts: tomorrow, or the day they are free (within 30 days). */
+  start_date: string | null;
   reasoning: string;
   skill_gaps: string[];
 };

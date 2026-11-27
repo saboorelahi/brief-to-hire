@@ -87,12 +87,12 @@ flowchart TD
 ### 5.4 Staff from the Bench first
 
 - The Bench is a sample list of about 20 made-up Bench Members. Each has a name, title, seniority, skills with levels, an available-from date and a current project.
-- The Bench Matcher searches the Bench with a tool and reports one of three results. Only Bench Members free to start by tomorrow can be a match:
-  - **Strong Match:** the Bench Member is assigned and starts tomorrow. The Run goes to the Kickoff Summary.
-  - **Close Match:** the app shows the skill gap and the user chooses to assign and train (starts tomorrow, with training notes in the Kickoff Summary) or to hire instead.
+- The Bench Matcher searches the Bench with a tool and reports one of three results. Only Bench Members free within the next 30 days can be a match; when fits are similar, it prefers whoever can start sooner. A matched Bench Member starts on the day they are free, or tomorrow if they are free already:
+  - **Strong Match:** the Bench Member is assigned and starts when free. The Run goes to the Kickoff Summary.
+  - **Close Match:** the app shows the skill gap and the user chooses to assign and train (starts when free, with training notes in the Kickoff Summary) or to hire instead.
   - **No Match:** the Run moves on to Candidates.
 - Bench Members are never interviewed.
-- When the role is filled from the Bench, the summary says so, gives the start date, and notes that this is about 1 month sooner than hiring.
+- When the role is filled from the Bench, the summary says so, gives the start date, and notes how much sooner this is than hiring (a hired Candidate starts one month from today).
 
 ### 5.5 Find Candidates for the Focus Role
 
