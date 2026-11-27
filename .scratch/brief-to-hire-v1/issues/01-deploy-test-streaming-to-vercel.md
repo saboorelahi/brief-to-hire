@@ -34,3 +34,5 @@
 - Cold start: first `GET /api/health` after 15 min idle took 1.81 s to first byte; the next three (warm) took 0.47 s each. So about 1.3 s of cold start on top of the ~0.47 s round trip from Pakistan to Vercel. This build only imported FastAPI. Pydantic AI and LangGraph (ticket 02) add import time, so measure again after the first real deploy (build order step 4).
 
 **Outcome: Vercel confirmed.** Events stream one at a time, the cold start is acceptable, and the app is public with no login. The fallback host from §7 is not needed.
+
+**2026-11-27, cold start re-measured after the first real deploy (Claude):** with Pydantic AI and LangGraph loaded (tickets 02–04), the first `GET /api/health` after 15 min idle took 4.09 s; warm requests 0.46–0.50 s. The agent libraries add about 2.3 s to a cold start. On a cold visit the static page appears at once and the sample Brief button about 4 s later. Possible improvement: import the graph only when a Run starts, so the cold cost moves into the first Run's "working" spinner.
