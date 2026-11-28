@@ -9,7 +9,7 @@ from collections.abc import AsyncIterator
 
 from pydantic import BaseModel
 
-from api.events import ErrorEvent, RunUpdateEvent, SidePanelEvent
+from api.events import ErrorEvent, RunProgressEvent, RunUpdateEvent, SidePanelEvent
 from api.graph import graph, human_gate
 from api.llm_call import LlmCallError
 from api.run_state import Run
@@ -33,7 +33,10 @@ async def stream_run_stage(run: Run) -> AsyncIterator[str]:
             if mode == "custom" and isinstance(chunk, SidePanelEvent):
                 yield _sse(chunk)
             elif mode == "values":
-                latest = Run.model_validate(chunk)
+                state = Run.model_validate(chunk)
+                if state != latest:  # the router changes nothing; agent nodes do
+                    yield _sse(RunProgressEvent(run=state))
+                latest = state
     except Exception as error:
         if not isinstance(error, LlmCallError):
             logger.exception("Run stage failed")

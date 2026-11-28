@@ -21,13 +21,15 @@ export type RunAppState = {
   humanGate: HumanGate | null;
   sidePanel: SidePanelEvent[];
   error: string | null;
+  /** Whether Retry can help after the failure: false when the server rejected the Run. */
+  canRetry: boolean;
 };
 
 export type RunAction =
   | { type: "started"; run: Run }
   | { type: "continued"; run: Run }
   | { type: "received"; event: StreamEvent }
-  | { type: "failed"; message: string }
+  | { type: "failed"; message: string; canRetry: boolean }
   /** Interview Human Gate: the user scored one answer. Stays in the browser until they decide. */
   | { type: "scored"; questionIndex: number; score: InterviewScore }
   | { type: "reset" };
@@ -38,6 +40,7 @@ export const initialRunAppState: RunAppState = {
   humanGate: null,
   sidePanel: [],
   error: null,
+  canRetry: true,
 };
 
 export function newRun(brief: Brief): Run {
@@ -101,7 +104,7 @@ export function withInterviewFinished(run: Run): Run | null {
 export function runReducer(state: RunAppState, action: RunAction): RunAppState {
   switch (action.type) {
     case "started":
-      return { status: "running", run: action.run, humanGate: null, sidePanel: [], error: null };
+      return { ...initialRunAppState, status: "running", run: action.run };
     case "continued":
       // After a Human Gate, or retrying after a failure: same Run, side panel history kept.
       return { ...state, status: "running", run: action.run, humanGate: null, error: null };
@@ -114,15 +117,18 @@ export function runReducer(state: RunAppState, action: RunAction): RunAppState {
         case "tool":
         case "checklist":
           return { ...state, sidePanel: [...state.sidePanel, event] };
+        case "progress":
+          // Still running; if the connection drops now, Retry starts from here.
+          return { ...state, run: event.run };
         case "run":
           return { ...state, status: "stopped", run: event.run, humanGate: event.human_gate };
         case "error":
-          return { ...state, status: "failed", error: event.message };
+          return { ...state, status: "failed", error: event.message, canRetry: true };
       }
       return state;
     }
     case "failed":
-      return { ...state, status: "failed", error: action.message };
+      return { ...state, status: "failed", error: action.message, canRetry: action.canRetry };
     case "scored": {
       const run = state.run;
       if (!run?.interview_questions) return state;

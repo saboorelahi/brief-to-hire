@@ -74,6 +74,15 @@ class HumanGate(BaseModel):
     prompt: str
 
 
+class RunProgressEvent(BaseModel):
+    """The Run state after an agent finished, mid-request. If the connection drops before the
+    request ends, the browser still has every finished agent's work, so Retry carries on
+    from there instead of paying for that work twice."""
+
+    type: Literal["progress"] = "progress"
+    run: Run
+
+
 class RunUpdateEvent(BaseModel):
     """The updated Run state at the end of the request, and the Human Gate it waits at."""
 

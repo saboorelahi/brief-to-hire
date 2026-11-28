@@ -31,6 +31,18 @@ export default function App() {
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  // Nothing is saved: refreshing or leaving mid-Run asks the browser to warn first (§5).
+  const runInProgress = state.run !== null && state.run.kickoff_summary === null;
+  useEffect(() => {
+    if (!runInProgress) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = ""; // older browsers need this to show the warning
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [runInProgress]);
+
   /** Send the Run to the server and stream events until it reaches the next Human Gate. */
   async function runStage(run: Run) {
     abortRef.current?.abort();
@@ -44,11 +56,16 @@ export default function App() {
     try {
       await streamRunStage(run, onEvent, controller.signal);
       if (!finished && !controller.signal.aborted) {
-        dispatch({ type: "failed", message: "The connection closed before the step finished." });
+        dispatch({
+          type: "failed",
+          message: "The connection closed before the step finished.",
+          canRetry: true,
+        });
       }
     } catch (error) {
       const message = error instanceof ApiError ? error.message : "Something went wrong.";
-      dispatch({ type: "failed", message });
+      const canRetry = error instanceof ApiError ? error.canRetry : true;
+      dispatch({ type: "failed", message, canRetry });
     }
   }
 
@@ -103,11 +120,13 @@ export default function App() {
   }
 
   /** After a failure: re-run from the Run state, which keeps every finished agent's work. */
-  function tryAgain() {
+  function retry() {
     if (state.run) continueRun(state.run);
   }
 
-  function startOver() {
+  /** New Run: back to an empty Brief screen. A Run in progress is lost, so ask first. */
+  function startNewRun() {
+    if (runInProgress && !window.confirm("Start a New Run? This Run will be lost.")) return;
     abortRef.current?.abort();
     dispatch({ type: "reset" });
   }
@@ -120,11 +139,22 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-white text-slate-900">
-      <header className="border-b border-slate-200 px-6 py-4 print:hidden">
-        <h1 className="text-xl font-semibold">Brief-to-Hire</h1>
-        <p className="text-sm text-slate-600">
-          From a client Brief to a staffed role, with a team of AI agents.
-        </p>
+      <header className="flex items-center justify-between gap-4 border-b border-slate-200 px-6 py-4 print:hidden">
+        <div>
+          <h1 className="text-xl font-semibold">Brief-to-Hire</h1>
+          <p className="text-sm text-slate-600">
+            From a client Brief to a staffed role, with a team of AI agents.
+          </p>
+        </div>
+        {run !== null && (
+          <button
+            type="button"
+            onClick={startNewRun}
+            className="shrink-0 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-50"
+          >
+            New Run
+          </button>
+        )}
       </header>
 
       {/* Download PDF prints only the Kickoff Summary: everything else is print:hidden. */}
@@ -204,27 +234,18 @@ export default function App() {
               {error && (
                 <div role="alert" className="print:hidden flex items-center justify-between gap-3 rounded-md bg-red-50 p-3 text-sm text-red-800">
                   <span>{error}</span>
-                  {status === "failed" && (
+                  {status === "failed" && state.canRetry && (
                     <button
                       type="button"
-                      onClick={tryAgain}
+                      onClick={retry}
                       className="shrink-0 rounded-md border border-red-300 bg-white px-3 py-1 font-medium hover:bg-red-100"
                     >
-                      Try again
+                      Retry
                     </button>
                   )}
                 </div>
               )}
 
-              {status !== "running" && (
-                <button
-                  type="button"
-                  onClick={startOver}
-                  className="text-sm text-slate-600 underline hover:text-slate-900 print:hidden"
-                >
-                  Start over with a new Brief
-                </button>
-              )}
             </>
           )}
         </div>

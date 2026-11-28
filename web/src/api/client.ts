@@ -6,7 +6,15 @@ import type { Run, RunRequest, SampleBrief, StreamEvent } from "./types";
 const API_BASE: string = import.meta.env.VITE_API_BASE || "/api";
 
 /** Thrown for any failure that should end a request with a message rather than retry. */
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  /** False when sending the same Run again would fail the same way. */
+  readonly canRetry: boolean;
+
+  constructor(message: string, { canRetry = true }: { canRetry?: boolean } = {}) {
+    super(message);
+    this.canRetry = canRetry;
+  }
+}
 
 export async function getSampleBriefs(): Promise<SampleBrief[]> {
   const response = await fetch(`${API_BASE}/sample-briefs`);
@@ -34,6 +42,12 @@ export async function streamRunStage(
     openWhenHidden: true,
     async onopen(response) {
       const contentType = response.headers.get("content-type") ?? "";
+      if (response.status === 422) {
+        // Retrying sends the same Run again, so it would fail the same way.
+        throw new ApiError("The server couldn't read this Run's data. Please start a New Run.", {
+          canRetry: false,
+        });
+      }
       if (!response.ok || !contentType.startsWith("text/event-stream")) {
         throw new ApiError(`The server couldn't start this step (HTTP ${response.status}).`);
       }

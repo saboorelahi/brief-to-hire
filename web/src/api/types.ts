@@ -282,6 +282,8 @@ export type HumanGate = {
   prompt: string;
 };
 
+/** The Run state after an agent finished, mid-request: kept so Retry doesn't redo work. */
+export type RunProgressEvent = { type: "progress"; run: Run };
 export type RunUpdateEvent = { type: "run"; run: Run; human_gate: HumanGate | null };
 export type ErrorEvent = { type: "error"; message: string };
 
@@ -291,7 +293,7 @@ export type SidePanelEvent =
   | SendBackEvent
   | ToolStepEvent
   | ChecklistEvent;
-export type StreamEvent = SidePanelEvent | RunUpdateEvent | ErrorEvent;
+export type StreamEvent = SidePanelEvent | RunProgressEvent | RunUpdateEvent | ErrorEvent;
 
 /** api/sample_data.py */
 export type SampleBrief = {

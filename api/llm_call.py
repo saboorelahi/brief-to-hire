@@ -10,6 +10,7 @@ from typing import Any
 
 from pydantic_ai import Agent
 from pydantic_ai.exceptions import (
+    ModelAPIError,
     ModelAuthenticationError,
     ModelConnectionError,
     ModelNotFoundError,
@@ -35,8 +36,24 @@ class LlmCallError(Exception):
     """An agent call failed. `str(error)` is the message to show the user."""
 
 
+_BUDGET_USED_UP = "the AI budget for this demo is used up, so no more agent steps can run"
+
+
+def _provider_says_budget(error: ModelAPIError) -> bool:
+    """Whether the AI service's own error reply says the spending budget is used up. LiteLLM
+    answers that with an ordinary 4xx (type "budget_exceeded"). Only the provider's reply is
+    checked, never the model's answer, which may quote a Brief that talks about budgets."""
+    parts = [getattr(error, "provider_error_type", None), getattr(error, "body", None)]
+    return "budget" in " ".join(str(part) for part in parts if part is not None).lower()
+
+
 def _user_message(agent_name: str, error: Exception) -> str:
     match error:
+        # First: a budget refusal can arrive as any of the API errors below.
+        case ModelQuotaExceededError():
+            reason = _BUDGET_USED_UP
+        case ModelAPIError() if _provider_says_budget(error):
+            reason = _BUDGET_USED_UP
         case RunTimedOut():
             reason = f"it took longer than {LLM_CALL_TIMEOUT_SECONDS} seconds"
         case ModelTimeoutError():
@@ -48,8 +65,6 @@ def _user_message(agent_name: str, error: Exception) -> str:
             reason = "the server's AI key was rejected, or isn't allowed this model"
         case ModelNotFoundError():
             reason = "the AI model name wasn't recognised"
-        case ModelQuotaExceededError():
-            reason = "the AI budget is used up"
         case ModelRateLimitError():
             reason = "too many requests at once; wait a minute and try again"
         case ModelRequestRejectedError():
