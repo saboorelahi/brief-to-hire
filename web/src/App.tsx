@@ -17,7 +17,13 @@ import { SidePanel } from "./components/SidePanel";
 import { TechnologyCheckView } from "./components/TechnologyCheckView";
 import { TechnologyOptionsView } from "./components/TechnologyOptionsView";
 import { TechnologyPlanView } from "./components/TechnologyPlanView";
-import { initialRunAppState, newRun, runReducer } from "./runReducer";
+import {
+  candidatesNotInterviewed,
+  initialRunAppState,
+  newRun,
+  runReducer,
+  withInterviewFinished,
+} from "./runReducer";
 
 export default function App() {
   const [state, dispatch] = useReducer(runReducer, initialRunAppState);
@@ -83,6 +89,19 @@ export default function App() {
     if (state.run) continueRun({ ...state.run, interview_decision: "hire" });
   }
 
+  /** Interview Human Gate: End the Run writes the Kickoff Summary with the Focus Role open. */
+  function endRun() {
+    if (state.run) continueRun({ ...state.run, interview_decision: "end_run" });
+  }
+
+  /** Interview Human Gate: keep this Interview's result and go back to choose another Candidate. */
+  function interviewAnother() {
+    const run = state.run && withInterviewFinished(state.run);
+    if (!run) return;
+    continueRun(run);
+    document.getElementById("candidates")?.scrollIntoView({ behavior: "smooth" });
+  }
+
   /** After a failure: re-run from the Run state, which keeps every finished agent's work. */
   function tryAgain() {
     if (state.run) continueRun(state.run);
@@ -97,6 +116,7 @@ export default function App() {
   const chosenCandidate =
     run?.ranked_candidates?.find((entry) => entry.candidate.id === run.candidate_to_interview) ??
     null;
+  const anyoneLeftToInterview = run ? candidatesNotInterviewed(run).length > 0 : false;
 
   return (
     <div className="min-h-screen bg-white text-slate-900">
@@ -154,6 +174,7 @@ export default function App() {
                 {run.ranked_candidates && (
                   <CandidateRankingView
                     ranked={run.ranked_candidates}
+                    earlierInterviews={run.earlier_interviews}
                     chosenId={run.candidate_to_interview}
                     canChoose={status === "stopped" && humanGate?.kind === "choose_candidate"}
                     onChoose={chooseCandidate}
@@ -169,8 +190,11 @@ export default function App() {
                     scores={run.interview_scores}
                     canScore={status === "stopped" && humanGate?.kind === "interview"}
                     onScore={scoreAnswer}
-                    hired={run.interview_decision === "hire"}
+                    decision={run.interview_decision}
                     onHire={hire}
+                    canInterviewAnother={anyoneLeftToInterview}
+                    onInterviewAnother={interviewAnother}
+                    onEndRun={endRun}
                   />
                 )}
               </div>

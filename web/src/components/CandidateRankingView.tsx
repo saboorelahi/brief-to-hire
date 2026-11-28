@@ -1,8 +1,11 @@
 import { CircleCheck, ShieldCheck } from "lucide-react";
-import type { RankedCandidate, RankingLevel } from "../api/types";
+import type { EarlierInterview, RankedCandidate, RankingLevel } from "../api/types";
+import { averageScore, fitLabel } from "../interviewScores";
 
 type Props = {
   ranked: RankedCandidate[];
+  /** Candidates already interviewed and not hired; they can't be chosen again. */
+  earlierInterviews: EarlierInterview[];
   chosenId: string | null;
   canChoose: boolean;
   onChoose: (candidateId: string) => void;
@@ -15,9 +18,18 @@ const RANKING_STYLES: Record<RankingLevel, string> = {
 };
 
 /** Human Gate: the Candidate Finder's ranking, from which the user chooses whom to interview. */
-export function CandidateRankingView({ ranked, chosenId, canChoose, onChoose }: Props) {
+export function CandidateRankingView({
+  ranked,
+  earlierInterviews,
+  chosenId,
+  canChoose,
+  onChoose,
+}: Props) {
+  const earlierAverage = new Map(
+    earlierInterviews.map((earlier) => [earlier.candidate_id, averageScore(earlier.interview_scores)]),
+  );
   return (
-    <section className="space-y-4">
+    <section id="candidates" className="scroll-mt-4 space-y-4">
       <div>
         <h2 className="text-lg font-semibold">Candidates</h2>
         <p className="flex items-start gap-1 text-sm text-slate-600">
@@ -35,12 +47,13 @@ export function CandidateRankingView({ ranked, chosenId, canChoose, onChoose }: 
         {ranked.map((entry) => {
           const { candidate } = entry;
           const isChosen = candidate.id === chosenId;
+          const interviewedAverage = earlierAverage.get(candidate.id);
           return (
             <li
               key={candidate.id}
               className={`rounded-md border p-3 ${
                 isChosen ? "border-slate-900 ring-1 ring-slate-900" : "border-slate-200"
-              } ${chosenId && !isChosen ? "opacity-50" : ""}`}
+              } ${(chosenId && !isChosen) || interviewedAverage != null ? "opacity-50" : ""}`}
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
@@ -76,6 +89,11 @@ export function CandidateRankingView({ ranked, chosenId, canChoose, onChoose }: 
                 {isChosen ? (
                   <span className="inline-flex items-center gap-1 text-sm font-medium">
                     <CircleCheck className="size-4" aria-hidden /> Chosen for interview
+                  </span>
+                ) : interviewedAverage != null ? (
+                  <span className="text-sm text-slate-700">
+                    Interviewed: {interviewedAverage.toFixed(1)} of 5,{" "}
+                    {fitLabel(interviewedAverage)}. Not hired.
                   </span>
                 ) : (
                   !chosenId && (

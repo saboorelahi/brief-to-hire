@@ -17,6 +17,14 @@ from api.skill_search import skill_matches
 
 MODEL_ENV_VAR = "INTERVIEWER_MODEL"
 QUESTION_COUNT = 10
+# An Interview average at or above this is labelled Fit; the label is advice only (§5.6).
+FIT_THRESHOLD = 3.5
+
+
+def fit_label(average: float) -> str:
+    """The advisory label for an Interview average."""
+    return "Fit" if average >= FIT_THRESHOLD else "Not a fit"
+
 
 _ROLE = """\
 You are the Interviewer in a team of agents that staffs software projects. For a Candidate

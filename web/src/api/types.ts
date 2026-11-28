@@ -165,10 +165,14 @@ export type KickoffSummary = {
   team_size: number;
   team: TeamRole[];
   focus_role: string;
+  /** True when the user ended the Run without hiring: nobody fills the Focus Role. */
+  focus_role_open: boolean;
   filled_by: string;
   filled_how: string;
-  /** ISO date the Focus Role is filled from. */
-  start_date: string;
+  /** Every Interview, when there was more than one or the Focus Role is still open. */
+  interviews: string[];
+  /** ISO date the Focus Role is filled from; null while it is still open. */
+  start_date: string | null;
   /** The sentence after the start date. */
   start_note: string;
   onboarding_notes: string[];
@@ -192,14 +196,22 @@ export const BRIEF_MAX_CHARS = 20_000;
 /** api/run_state.py: InterviewScore, the user's 1–5 score for one answer. */
 export type InterviewScore = 1 | 2 | 3 | 4 | 5;
 
-/** api/run_state.py: FIT_THRESHOLD, an Interview average at or above this is labelled Fit. */
+/** api/agents/interviewer.py: FIT_THRESHOLD, an Interview average at or above this is labelled Fit. */
 export const FIT_THRESHOLD = 3.5;
 
 /** api/run_state.py: CloseMatchDecision, what the user decided about a Close Match. */
 export type CloseMatchDecision = "assign_and_train" | "hire_instead";
 
 /** api/run_state.py: InterviewDecision, what the user decided after an Interview. */
-export type InterviewDecision = "hire";
+export type InterviewDecision = "hire" | "end_run";
+
+/** api/run_state.py: a finished Interview whose Candidate wasn't hired. */
+export type EarlierInterview = {
+  candidate_id: string;
+  interview_questions: InterviewQuestions;
+  /** Every answer scored, in question order. */
+  interview_scores: InterviewScore[];
+};
 
 /** api/run_state.py */
 export type Brief = {
@@ -222,6 +234,8 @@ export type Run = {
   /** Human Gate: what the user decided about a Close Match. */
   close_match_decision: CloseMatchDecision | null;
   ranked_candidates: RankedCandidate[] | null;
+  /** Interviews finished before the current one, oldest first. */
+  earlier_interviews: EarlierInterview[];
   /** Human Gate: the id of the Candidate the user chose to interview. */
   candidate_to_interview: string | null;
   interview_questions: InterviewQuestions | null;

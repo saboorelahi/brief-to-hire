@@ -3,8 +3,10 @@
 
 import type {
   Brief,
+  EarlierInterview,
   HumanGate,
   InterviewScore,
+  RankedCandidate,
   Run,
   SidePanelEvent,
   StreamEvent,
@@ -51,6 +53,7 @@ export function newRun(brief: Brief): Run {
     bench_match: null,
     close_match_decision: null,
     ranked_candidates: null,
+    earlier_interviews: [],
     candidate_to_interview: null,
     interview_questions: null,
     interview_questions_review: null,
@@ -58,6 +61,40 @@ export function newRun(brief: Brief): Run {
     interview_scores: null,
     interview_decision: null,
     kickoff_summary: null,
+  };
+}
+
+/** Ranked Candidates with no Interview yet, earlier or current (mirrors Run.candidates_not_interviewed). */
+export function candidatesNotInterviewed(run: Run): RankedCandidate[] {
+  const interviewed = new Set(run.earlier_interviews.map((earlier) => earlier.candidate_id));
+  if (run.candidate_to_interview) interviewed.add(run.candidate_to_interview);
+  return (run.ranked_candidates ?? []).filter((entry) => !interviewed.has(entry.candidate.id));
+}
+
+/**
+ * Interview another Candidate: the finished Interview moves into `earlier_interviews`, and the
+ * Interview fields are cleared so the user can choose the next Candidate. Null unless every
+ * answer is scored.
+ */
+export function withInterviewFinished(run: Run): Run | null {
+  const { candidate_to_interview, interview_questions, interview_scores } = run;
+  if (!candidate_to_interview || !interview_questions || !interview_scores) return null;
+  const scores = interview_scores.filter((score): score is InterviewScore => score !== null);
+  if (scores.length !== interview_questions.questions.length) return null;
+  const finished: EarlierInterview = {
+    candidate_id: candidate_to_interview,
+    interview_questions,
+    interview_scores: scores,
+  };
+  return {
+    ...run,
+    earlier_interviews: [...run.earlier_interviews, finished],
+    candidate_to_interview: null,
+    interview_questions: null,
+    interview_questions_review: null,
+    interview_questions_send_back: null,
+    interview_scores: null,
+    interview_decision: null,
   };
 }
 

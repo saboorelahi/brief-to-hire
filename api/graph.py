@@ -69,6 +69,9 @@ DECIDE_CLOSE_MATCH = HumanGate(
 CHOOSE_CANDIDATE = HumanGate(
     kind="choose_candidate", prompt="Waiting for you: choose a Candidate to interview"
 )
+CHOOSE_ANOTHER_CANDIDATE = HumanGate(
+    kind="choose_candidate", prompt="Waiting for you: choose another Candidate to interview"
+)
 INTERVIEW = HumanGate(
     kind="interview",
     prompt="Waiting for you: interview the Candidate, score each answer 1–5, then decide",
@@ -169,7 +172,7 @@ def next_step(run: Run) -> NextStep | HumanGate | None:
         return None
     chosen = run.ranked_candidate_to_interview()
     if chosen is None:
-        return CHOOSE_CANDIDATE
+        return CHOOSE_ANOTHER_CANDIDATE if run.earlier_interviews else CHOOSE_CANDIDATE
     if run.interview_questions is None:
         return NextStep(
             "write_interview_questions",
@@ -198,8 +201,9 @@ def next_step(run: Run) -> NextStep | HumanGate | None:
             ),
         )
     if run.interview_decision is None:
-        # Interviewing another Candidate and ending the Run come in ticket 12.
         return INTERVIEW
+    if run.interview_decision == "end_run":
+        return _to_kickoff_summary(run, "because you ended the Run; the Focus Role stays open")
     return _to_kickoff_summary(run, f"because you hired {chosen.candidate.name}")
 
 

@@ -12,8 +12,9 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel, computed_field
 
 from api.agents.bench_matcher import start_date
+from api.agents.interviewer import fit_label
 from api.agents.project_reader import ProjectNeed
-from api.agents.tech_advisor import TechnologyCheck
+from api.agents.tech_advisor import TechnologyCheck, TechnologyPlan
 
 if TYPE_CHECKING:
     from api.run_state import Run
@@ -51,10 +52,17 @@ class KickoffSummary(BaseModel):
     team_size: int
     team: list[TeamRole]
     focus_role: str
-    # Who fills the Focus Role, and how, e.g. "hired Candidate, Interview average 4.2 of 5 (Fit)".
+    # True when the user ended the Run without hiring: nobody fills the Focus Role.
+    focus_role_open: bool
+    # Who fills the Focus Role, and how, e.g. "hired Candidate, Interview average 4.2 of 5 (Fit)";
+    # or "Still open" when the user ended the Run without hiring.
     filled_by: str
     filled_how: str
-    start_date: date
+    # Every Interview for the Focus Role, e.g. "Zarin Qadeer: 3.7 of 5, Fit (hired)". Listed
+    # only when there was more than one, or when the Focus Role is still open.
+    interviews: list[str]
+    # None while the Focus Role is still open.
+    start_date: date | None
     # The sentence after the start date, e.g. "… starts in the Focus Role, one month from today."
     start_note: str
     onboarding_notes: list[str]
@@ -93,16 +101,19 @@ def kickoff_markdown(summary: KickoffSummary) -> str:
                 f"- **{role.title}** (Focus Role, {_people(role.count)}): {summary.filled_by}, "
                 f"{summary.filled_how}."
             )
-            if role.count > 1:
+            if role.count > 1 and not summary.focus_role_open:
                 line += f" {role.count - 1} more to be staffed."
         else:
             line = f"- **{role.title}** ({_people(role.count)}): to be staffed"
         lines.append(line)
+    if summary.interviews:
+        lines += ["", f"**Interviews for the Focus Role:** {'; '.join(summary.interviews)}."]
+    start = format_day(summary.start_date) if summary.start_date else "Not set"
     lines += [
         "",
         "## Start date",
         "",
-        f"**{format_day(summary.start_date)}**: {summary.start_note}",
+        f"**{start}**: {summary.start_note}",
         "",
         "## First-day onboarding notes",
         "",
@@ -127,17 +138,34 @@ def _sentence(text: str) -> str:
 
 @dataclass(frozen=True)
 class _Staffing:
-    """How the Focus Role is filled, and the notes that depend on it."""
+    """How the Focus Role is filled (or that it is still open), and the notes that depend on it."""
 
     name: str
+    # True when nobody fills the Focus Role: the user ended the Run without hiring.
+    focus_role_open: bool
     filled_how: str
-    start_date: date
+    start_date: date | None
     start_note: str
     onboarding: list[str]
     training: list[str]
     risks: list[str]
     # The last risk note, about waiting for the start date; None if they start tomorrow.
     start_risk: str | None
+
+
+def _interview_lines(run: "Run") -> list[str]:
+    """Every Interview for the Focus Role, oldest first: earlier ones, then the current one."""
+    lines = []
+    for earlier in run.earlier_interviews:
+        entry = run.ranked_candidate(earlier.candidate_id)
+        assert entry is not None
+        average = earlier.average()
+        lines.append(f"{entry.candidate.name}: {average:.1f} of 5, {fit_label(average)}")
+    chosen, average = run.ranked_candidate_to_interview(), run.interview_average()
+    if chosen is not None and average is not None:
+        hired = " (hired)" if run.interview_decision == "hire" else ""
+        lines.append(f"{chosen.candidate.name}: {average:.1f} of 5, {fit_label(average)}{hired}")
+    return lines
 
 
 def _weakest_spots(run: "Run") -> list[str]:
@@ -183,8 +211,8 @@ def _hire_staffing(run: "Run") -> _Staffing:
 
     return _Staffing(
         name=name,
-        filled_how=f"hired Candidate, Interview average {average:.1f} of 5 "
-        f"({'Fit' if is_fit else 'Not a fit'})",
+        focus_role_open=False,
+        filled_how=f"hired Candidate, Interview average {average:.1f} of 5 ({fit_label(average)})",
         start_date=start,
         start_note=f"{name} starts in the Focus Role, one month from today.",
         onboarding=[onboarding],
@@ -253,6 +281,7 @@ def _bench_staffing(run: "Run") -> _Staffing:
         )
     return _Staffing(
         name=member.name,
+        focus_role_open=False,
         filled_how=filled_how,
         start_date=start,
         start_note=f"{member.name} starts in the Focus Role from the Bench, "
@@ -264,25 +293,68 @@ def _bench_staffing(run: "Run") -> _Staffing:
     )
 
 
+def _open_staffing(run: "Run", plan: TechnologyPlan) -> _Staffing:
+    """The Focus Role still open: the user ended the Run after one or more Interviews."""
+    count = len(run.earlier_interviews) + 1
+    left = run.candidates_not_interviewed()
+    if left:
+        names = ", ".join(f"{entry.candidate.name} (#{entry.rank})" for entry in left)
+        next_step = f"Next, interview the ranked Candidates not yet seen: {names}."
+    else:
+        next_step = "Every ranked Candidate has been interviewed; post the role to find more."
+    focus = plan.focus_planned_role()
+    waiting = f" ({', '.join(focus.covers_needs)})" if focus.covers_needs else ""
+    once_filled = (
+        "Once someone fills the Focus Role, set up their access and a working "
+        f"{plan.technology} development setup before day one, and start them on its work{waiting}."
+    )
+    return _Staffing(
+        name="Still open",
+        focus_role_open=True,
+        filled_how=f"no Candidate hired after {count} Interview{'s' if count != 1 else ''}",
+        start_date=None,
+        start_note="The Focus Role is still open. A Candidate hired later starts about one "
+        "month after their offer.",
+        onboarding=[next_step, once_filled],
+        training=[],
+        risks=[
+            f"The Focus Role is still open, so its work{waiting} can't start until someone "
+            "is hired."
+        ],
+        start_risk=None,
+    )
+
+
 def build_kickoff_summary(run: "Run") -> KickoffSummary:
-    """The Kickoff Summary for a Run whose Focus Role is filled, from the Bench or by a hire."""
+    """The Kickoff Summary: the Focus Role filled from the Bench or by a hire, or still open
+    because the user ended the Run."""
     reading, plan = run.project_reading, run.technology_plan
     assert reading is not None and plan is not None
-    staffing = _bench_staffing(run) if run.focus_role_from_bench() else _hire_staffing(run)
-    first_name = _first_name(staffing.name)
+    if run.focus_role_from_bench():
+        staffing = _bench_staffing(run)
+    elif run.interview_decision == "hire":
+        staffing = _hire_staffing(run)
+    else:
+        staffing = _open_staffing(run, plan)
+    is_open = staffing.focus_role_open
     focus = plan.focus_planned_role()
 
-    onboarding = [
-        f"Before day one, set up {first_name}'s access to the project and a working "
-        f"{plan.technology} development setup.",
-        f"Walk {first_name} through the Brief, the Technology Plan and who will fill the "
-        "other roles.",
-    ]
-    if focus.covers_needs:
-        onboarding.append(
-            f"Start with the needs the Focus Role works on: {', '.join(focus.covers_needs)}."
-        )
-    onboarding += staffing.onboarding
+    if is_open:
+        # Nobody starts yet: the notes are about filling the Focus Role.
+        onboarding = staffing.onboarding
+    else:
+        first_name = _first_name(staffing.name)
+        onboarding = [
+            f"Before day one, set up {first_name}'s access to the project and a working "
+            f"{plan.technology} development setup.",
+            f"Walk {first_name} through the Brief, the Technology Plan and who will fill the "
+            "other roles.",
+        ]
+        if focus.covers_needs:
+            onboarding.append(
+                f"Start with the needs the Focus Role works on: {', '.join(focus.covers_needs)}."
+            )
+        onboarding += staffing.onboarding
 
     risks = []
     reviews = [
@@ -308,6 +380,7 @@ def build_kickoff_summary(run: "Run") -> KickoffSummary:
     if points:
         joined = "; ".join(point.strip().rstrip(".") for point in points)
         risks.append(f"{label} {plan.technology}: {joined}.")
+    # Everyone except the Focus Role's one seat (filled, or covered by the still-open risk).
     others = plan.team_size - 1
     if others > 0:
         risks.append(
@@ -330,8 +403,10 @@ def build_kickoff_summary(run: "Run") -> KickoffSummary:
             for role in plan.roles
         ],
         focus_role=plan.focus_role,
+        focus_role_open=is_open,
         filled_by=staffing.name,
         filled_how=staffing.filled_how,
+        interviews=_interview_lines(run) if run.earlier_interviews or is_open else [],
         start_date=staffing.start_date,
         start_note=staffing.start_note,
         onboarding_notes=onboarding,

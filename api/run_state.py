@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from api.agents.bench_matcher import BenchMatch
 from api.agents.candidate_finder import RankedCandidate
-from api.agents.interviewer import InterviewQuestions
+from api.agents.interviewer import FIT_THRESHOLD, InterviewQuestions
 from api.agents.project_reader import ProjectReading
 from api.agents.reviewer import InterviewQuestionsReview, TechnologyPlanReview
 from api.agents.tech_advisor import (
@@ -21,18 +21,35 @@ BRIEF_MAX_CHARS = 20_000
 
 # The user's 1-5 score for one interview answer; the app never grades answers.
 InterviewScore = Annotated[int, Field(ge=1, le=5)]
-# An Interview average at or above this is labelled Fit; the label is advice only (§5.6).
-FIT_THRESHOLD = 3.5
 
 # Human Gate: what the user decided about a Close Match.
 CloseMatchDecision = Literal["assign_and_train", "hire_instead"]
 
-# Human Gate: what the user decided after an Interview. Ticket 12 adds ending the Run.
-InterviewDecision = Literal["hire"]
+# Human Gate: what the user decided after an Interview. Interviewing another Candidate isn't a
+# decision here: the browser moves the Interview into `earlier_interviews` and clears it.
+InterviewDecision = Literal["hire", "end_run"]
 
 
 class Brief(BaseModel):
     text: str = Field(min_length=1, max_length=BRIEF_MAX_CHARS)
+
+
+class EarlierInterview(BaseModel):
+    """A finished Interview whose Candidate wasn't hired: the user went on to interview another."""
+
+    candidate_id: str
+    interview_questions: InterviewQuestions
+    # Every answer scored, in question order.
+    interview_scores: list[InterviewScore]
+
+    def average(self) -> float:
+        return sum(self.interview_scores) / len(self.interview_scores)
+
+    @model_validator(mode="after")
+    def one_score_per_question(self) -> Self:
+        if len(self.interview_scores) != len(self.interview_questions.questions):
+            raise ValueError("an earlier Interview needs a score for every question")
+        return self
 
 
 class Run(BaseModel):
@@ -51,6 +68,8 @@ class Run(BaseModel):
     bench_match: BenchMatch | None = None
     close_match_decision: CloseMatchDecision | None = None
     ranked_candidates: list[RankedCandidate] | None = None
+    # Interviews finished before the current one, oldest first.
+    earlier_interviews: list[EarlierInterview] = []
     # Human Gate: the id of the Candidate the user chose to interview.
     candidate_to_interview: str | None = None
     interview_questions: InterviewQuestions | None = None
@@ -83,14 +102,24 @@ class Run(BaseModel):
 
     def ranked_candidate_to_interview(self) -> RankedCandidate | None:
         """The ranking entry of the Candidate chosen for the Interview, if any."""
+        if self.candidate_to_interview is None:
+            return None
+        return self.ranked_candidate(self.candidate_to_interview)
+
+    def ranked_candidate(self, candidate_id: str) -> RankedCandidate | None:
         return next(
-            (
-                entry
-                for entry in self.ranked_candidates or []
-                if entry.candidate.id == self.candidate_to_interview
-            ),
+            (entry for entry in self.ranked_candidates or [] if entry.candidate.id == candidate_id),
             None,
         )
+
+    def candidates_not_interviewed(self) -> list[RankedCandidate]:
+        """Ranked Candidates with no Interview yet, earlier or current, in rank order."""
+        interviewed = {earlier.candidate_id for earlier in self.earlier_interviews}
+        if self.candidate_to_interview:
+            interviewed.add(self.candidate_to_interview)
+        return [
+            entry for entry in self.ranked_candidates or [] if entry.candidate.id not in interviewed
+        ]
 
     def interview_average(self) -> float | None:
         """The average of the Interview scores, once every answer is scored."""
@@ -109,6 +138,19 @@ class Run(BaseModel):
         for send_back in (self.technology_plan_send_back, self.interview_questions_send_back):
             if send_back is not None and not send_back.concerns():
                 raise ValueError("a send-back needs at least one failed checklist item")
+        return self
+
+    @model_validator(mode="after")
+    def earlier_interviews_are_distinct_ranked_candidates(self) -> Self:
+        ids = [earlier.candidate_id for earlier in self.earlier_interviews]
+        if len(set(ids)) != len(ids):
+            raise ValueError("each Candidate is interviewed at most once")
+        if any(self.ranked_candidate(candidate_id) is None for candidate_id in ids):
+            raise ValueError("earlier Interviews must be with ranked Candidates")
+        if self.candidate_to_interview in ids:
+            raise ValueError("candidate_to_interview has already been interviewed")
+        if ids and self.candidate_to_interview is None and not self.candidates_not_interviewed():
+            raise ValueError("every ranked Candidate has already been interviewed")
         return self
 
     @model_validator(mode="after")
@@ -137,9 +179,11 @@ class Run(BaseModel):
         return self
 
     @model_validator(mode="after")
-    def hire_after_a_scored_interview(self) -> Self:
-        if self.interview_decision == "hire" and (
+    def decide_after_a_scored_interview(self) -> Self:
+        if self.interview_decision is not None and (
             self.interview_questions_review is None or self.interview_average() is None
         ):
-            raise ValueError("Hire needs a reviewed Interview with every answer scored")
+            raise ValueError(
+                "Hire or End the Run needs a reviewed Interview with every answer scored"
+            )
         return self

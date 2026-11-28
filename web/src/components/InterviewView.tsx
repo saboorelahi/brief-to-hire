@@ -1,11 +1,13 @@
 import { MessageSquareText } from "lucide-react";
 import { FIT_THRESHOLD } from "../api/types";
 import type {
+  InterviewDecision,
   InterviewQuestions,
   InterviewQuestionsReview,
   InterviewScore,
   RankedCandidate,
 } from "../api/types";
+import { averageScore, fitLabel } from "../interviewScores";
 import { ReviewerNotes } from "./ReviewerNotes";
 
 type Props = {
@@ -17,19 +19,16 @@ type Props = {
   scores: (InterviewScore | null)[] | null;
   canScore: boolean;
   onScore: (questionIndex: number, score: InterviewScore) => void;
-  /** Set once the user chose Hire; the Interview is then read-only. */
-  hired: boolean;
+  /** Set once the user chose Hire or End the Run; the Interview is then read-only. */
+  decision: InterviewDecision | null;
   onHire: () => void;
+  /** False when every ranked Candidate has been interviewed. */
+  canInterviewAnother: boolean;
+  onInterviewAnother: () => void;
+  onEndRun: () => void;
 };
 
 const SCORE_CHOICES: InterviewScore[] = [1, 2, 3, 4, 5];
-
-/** The average of the answers scored so far, or null if none are. */
-function averageScore(scores: (InterviewScore | null)[]): number | null {
-  const scored = scores.filter((score): score is InterviewScore => score !== null);
-  if (scored.length === 0) return null;
-  return scored.reduce<number>((sum, score) => sum + score, 0) / scored.length;
-}
 
 /**
  * Human Gate: the Interview. The user asks each question, compares the Candidate's answer
@@ -44,12 +43,16 @@ export function InterviewView({
   scores,
   canScore,
   onScore,
-  hired,
+  decision,
   onHire,
+  canInterviewAnother,
+  onInterviewAnother,
+  onEndRun,
 }: Props) {
   const currentScores = scores ?? questions.questions.map(() => null);
   const scoredCount = currentScores.filter((score) => score !== null).length;
   const allScored = scoredCount === questions.questions.length;
+  const canDecide = canScore && allScored;
   const average = averageScore(currentScores);
 
   return (
@@ -133,39 +136,49 @@ export function InterviewView({
                 average >= FIT_THRESHOLD ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
               }`}
             >
-              {average >= FIT_THRESHOLD ? "Fit" : "Not a fit"}
+              {fitLabel(average)}
             </span>
           )}
           <span className="text-xs text-slate-500">
             Fit means an average of {FIT_THRESHOLD} or higher. It's advice only: you decide.
           </span>
         </div>
-        {hired ? (
+        {decision === "hire" ? (
           <p className="text-sm font-medium text-green-800">
             You hired {chosen.candidate.name}. The Kickoff Summary is below.
+          </p>
+        ) : decision === "end_run" ? (
+          <p className="text-sm font-medium text-slate-800">
+            You ended the Run without hiring. The Kickoff Summary below shows the Focus Role as
+            still open.
           </p>
         ) : (
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              disabled={!canScore || !allScored}
+              disabled={!canDecide}
               onClick={onHire}
               className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-40"
             >
               Hire {chosen.candidate.name}
             </button>
-            {/* Interviewing another Candidate and ending the Run come in ticket 12. */}
-            {["Interview another Candidate", "End the Run"].map((label) => (
-              <button
-                key={label}
-                type="button"
-                disabled
-                title="Not built yet"
-                className="rounded-md border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-40"
-              >
-                {label}
-              </button>
-            ))}
+            <button
+              type="button"
+              disabled={!canDecide || !canInterviewAnother}
+              title={canInterviewAnother ? undefined : "Every ranked Candidate has been interviewed"}
+              onClick={onInterviewAnother}
+              className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-40"
+            >
+              Interview another Candidate
+            </button>
+            <button
+              type="button"
+              disabled={!canDecide}
+              onClick={onEndRun}
+              className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-40"
+            >
+              End the Run
+            </button>
             {canScore && !allScored && (
               <span className="text-xs text-slate-500">Score every answer to decide.</span>
             )}
