@@ -1,4 +1,5 @@
-import { CircleCheck, ShieldCheck } from "lucide-react";
+import { CircleCheck, FilePenLine, ShieldCheck } from "lucide-react";
+import { PLACEHOLDER_LABEL } from "../api/types";
 import type { EarlierInterview, RankedCandidate, RankingLevel } from "../api/types";
 import { averageScore, fitLabel } from "../interviewScores";
 
@@ -52,7 +53,11 @@ export function CandidateRankingView({
             <li
               key={candidate.id}
               className={`rounded-md border p-3 ${
-                isChosen ? "border-slate-900 ring-1 ring-slate-900" : "border-slate-200"
+                isChosen
+                  ? "border-slate-900 ring-1 ring-slate-900"
+                  : entry.is_placeholder
+                    ? "border-dashed border-amber-400"
+                    : "border-slate-200"
               } ${(chosenId && !isChosen) || interviewedAverage != null ? "opacity-50" : ""}`}
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -61,15 +66,28 @@ export function CandidateRankingView({
                   <span className="font-medium">{candidate.name}</span>
                   <span className="text-slate-600">
                     {" "}
-                    · {candidate.headline} · {candidate.years_experience} yrs · {candidate.location}
+                    · {candidate.headline} · {candidate.years_experience} yrs
+                    {entry.is_placeholder ? "" : ` · ${candidate.location}`}
                   </span>
                 </div>
-                <span
-                  className={`rounded px-2 py-0.5 text-xs font-medium ${RANKING_STYLES[entry.ranking_level]}`}
-                >
-                  {entry.ranking_level} on skills
-                </span>
+                {entry.ranking_level === null ? (
+                  <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+                    Placeholder
+                  </span>
+                ) : (
+                  <span
+                    className={`rounded px-2 py-0.5 text-xs font-medium ${RANKING_STYLES[entry.ranking_level]}`}
+                  >
+                    {entry.ranking_level} on skills
+                  </span>
+                )}
               </div>
+              {entry.is_placeholder && (
+                <p className="mt-2 flex items-start gap-2 rounded bg-amber-50 p-2 text-sm text-amber-900">
+                  <FilePenLine className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  <span>{PLACEHOLDER_LABEL}</span>
+                </p>
+              )}
               <div className="mt-2 flex flex-wrap gap-1">
                 {candidate.skills.map((skill, index) => (
                   <span key={index} className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700">

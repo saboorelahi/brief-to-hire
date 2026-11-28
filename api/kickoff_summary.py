@@ -141,6 +141,9 @@ class _Staffing:
     """How the Focus Role is filled (or that it is still open), and the notes that depend on it."""
 
     name: str
+    # How the notes refer to them: a first name, or "the new team member" for a Placeholder
+    # Candidate. None while the Focus Role is still open.
+    referred_to_as: str | None
     # True when nobody fills the Focus Role: the user ended the Run without hiring.
     focus_role_open: bool
     filled_how: str
@@ -187,21 +190,29 @@ def _hire_staffing(run: "Run") -> _Staffing:
     average, is_fit = run.interview_average(), run.interview_is_fit()
     assert chosen is not None and average is not None and is_fit is not None
     name = chosen.candidate.name
-    first_name = _first_name(name)
+    placeholder = chosen.is_placeholder
+    who = "the new team member" if placeholder else _first_name(name)
+    who_capitalised = who[:1].upper() + who[1:]
     start = hire_start_date()
 
     weakest = _weakest_spots(run)
     if weakest:
         onboarding = (
-            f"Pair {first_name} with a senior teammate on the areas their Interview answers "
+            f"Pair {who} with a senior teammate on the areas their Interview answers "
             f"were weakest: {'; '.join(weakest)}."
         )
     else:
         onboarding = (
-            f"{first_name}'s Interview answers scored 3 or more on every weak spot probed; "
-            "check in on them at the end of the first week."
+            f"{who_capitalised}'s Interview answers scored 3 or more on every weak spot "
+            "probed; check in on them at the end of the first week."
         )
     risks = []
+    if placeholder:
+        risks.append(
+            "The Focus Role was filled by a Placeholder Candidate, because no one in the "
+            "sample pool fits it: in practice, post the role and interview real Candidates "
+            "with these questions."
+        )
     if not is_fit:
         risks.append(
             f"The Interview average was {average:.1f} of 5, which is Not a fit; plan extra "
@@ -209,17 +220,20 @@ def _hire_staffing(run: "Run") -> _Staffing:
         )
     risks.append(f"From the Candidate Finder: {_sentence(chosen.risk)}")
 
+    hired_as = "hired as a stand-in for a real Candidate" if placeholder else "hired Candidate"
     return _Staffing(
         name=name,
+        referred_to_as=who,
         focus_role_open=False,
-        filled_how=f"hired Candidate, Interview average {average:.1f} of 5 ({fit_label(average)})",
+        filled_how=f"{hired_as}, Interview average {average:.1f} of 5 ({fit_label(average)})",
         start_date=start,
-        start_note=f"{name} starts in the Focus Role, one month from today.",
+        start_note=f"{who_capitalised if placeholder else name} starts in the Focus Role, "
+        "one month from today.",
         onboarding=[onboarding],
         training=[],
         risks=risks,
-        start_risk=f"{first_name} starts on {format_day(start)}, one month from today, so work "
-        "on the Focus Role waits until then.",
+        start_risk=f"{who_capitalised} starts on {format_day(start)}, one month from today, "
+        "so work on the Focus Role waits until then.",
     )
 
 
@@ -281,6 +295,7 @@ def _bench_staffing(run: "Run") -> _Staffing:
         )
     return _Staffing(
         name=member.name,
+        referred_to_as=first_name,
         focus_role_open=False,
         filled_how=filled_how,
         start_date=start,
@@ -310,6 +325,7 @@ def _open_staffing(run: "Run", plan: TechnologyPlan) -> _Staffing:
     )
     return _Staffing(
         name="Still open",
+        referred_to_as=None,
         focus_role_open=True,
         filled_how=f"no Candidate hired after {count} Interview{'s' if count != 1 else ''}",
         start_date=None,
@@ -343,12 +359,12 @@ def build_kickoff_summary(run: "Run") -> KickoffSummary:
         # Nobody starts yet: the notes are about filling the Focus Role.
         onboarding = staffing.onboarding
     else:
-        first_name = _first_name(staffing.name)
+        who = staffing.referred_to_as
+        assert who is not None  # set whenever someone fills the Focus Role
         onboarding = [
-            f"Before day one, set up {first_name}'s access to the project and a working "
+            f"Before day one, set up {who}'s access to the project and a working "
             f"{plan.technology} development setup.",
-            f"Walk {first_name} through the Brief, the Technology Plan and who will fill the "
-            "other roles.",
+            f"Walk {who} through the Brief, the Technology Plan and who will fill the other roles.",
         ]
         if focus.covers_needs:
             onboarding.append(

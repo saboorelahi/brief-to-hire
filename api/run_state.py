@@ -141,6 +141,13 @@ class Run(BaseModel):
         return self
 
     @model_validator(mode="after")
+    def placeholder_is_ranked_last(self) -> Self:
+        ranked = self.ranked_candidates or []
+        if any(entry.is_placeholder for entry in ranked[:-1]):
+            raise ValueError("the Placeholder Candidate is always ranked last")
+        return self
+
+    @model_validator(mode="after")
     def earlier_interviews_are_distinct_ranked_candidates(self) -> Self:
         ids = [earlier.candidate_id for earlier in self.earlier_interviews]
         if len(set(ids)) != len(ids):

@@ -133,10 +133,17 @@ export type RankingLevel = "strong" | "good" | "partial";
 export type RankedCandidate = {
   rank: number;
   candidate: Candidate;
-  ranking_level: RankingLevel;
+  /** Null for the Placeholder Candidate: it is written for the role, not ranked against it. */
+  ranking_level: RankingLevel | null;
   strength: string;
   risk: string;
+  /** A stand-in written for the Focus Role, not a sample Candidate; always ranked last. */
+  is_placeholder: boolean;
 };
+
+/** Shown on the Placeholder Candidate's card, word for word from docs/requirements.md §5.5. */
+export const PLACEHOLDER_LABEL =
+  "Placeholder: no Candidate in the sample pool fits this role. In practice, applicants would apply against this role.";
 
 /** api/agents/bench_matcher.py */
 export type MatchType = "strong_match" | "close_match" | "no_match";

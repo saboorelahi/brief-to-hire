@@ -1,4 +1,5 @@
-"""Candidate Finder: searches the sample Candidates and ranks them for the Focus Role.
+"""Candidate Finder: searches the sample Candidates and ranks them for the Focus Role, and
+writes a Placeholder Candidate when no sample Candidate fits it well.
 
 Ranking uses only skills, experience and fit. The search tool hands the model anonymised
 profiles (no names or locations), so personal details can't influence the ranking; code
@@ -19,6 +20,8 @@ from api.tool_steps import ToolStepSink, report_tool_step
 MODEL_ENV_VAR = "CANDIDATE_FINDER_MODEL"
 MAX_SEARCH_HITS = 8
 MAX_RANKED = 5
+PLACEHOLDER_ID = "placeholder"
+PLACEHOLDER_NAME = "Placeholder Candidate"
 
 # How well a Candidate's skills fit the Focus Role. Not the Interview's "Fit / Not a fit".
 RankingLevel = Literal["strong", "good", "partial"]
@@ -118,6 +121,33 @@ class RankingEntry(BaseModel):
     risk: str = Field(description="One short sentence: this Candidate's main risk or gap.")
 
 
+class PlaceholderProfile(BaseModel):
+    """A stand-in Candidate written for the Focus Role when no sample Candidate fits it well."""
+
+    headline: str = Field(
+        description="The Focus Role as a short headline, e.g. 'Salesforce developer (Apex)'."
+    )
+    years_experience: int = Field(ge=1, le=15)
+    skills: list[Skill] = Field(
+        min_length=3,
+        max_length=7,
+        description="The Focus Role's main skills at working or expert level, plus exactly one "
+        "relevant skill at basic level: the deliberate weak spot.",
+    )
+    experience_summary: str = Field(
+        description="Two plain sentences of typical experience for this role; no name, "
+        "company or other personal details."
+    )
+    strength: str = Field(description="One short sentence: this profile's main strength.")
+    risk: str = Field(description="One short sentence: the deliberate weak spot.")
+
+    @model_validator(mode="after")
+    def one_weak_spot(self) -> Self:
+        if sum(skill.level == "basic" for skill in self.skills) != 1:
+            raise ValueError("exactly one skill must be at basic level: the deliberate weak spot")
+        return self
+
+
 class CandidateRankingDecision(BaseModel):
     """The model's ranking, best first; code then attaches each full profile."""
 
@@ -127,6 +157,19 @@ class CandidateRankingDecision(BaseModel):
         "partially, best first. Leave out anyone who doesn't fit at all; an empty list "
         "means nobody fits.",
     )
+    placeholder: PlaceholderProfile | None = Field(
+        description="Only when no Candidate in the ranking is strong or good: one Placeholder "
+        "Candidate written for the Focus Role. Otherwise null."
+    )
+
+    @model_validator(mode="after")
+    def placeholder_only_when_nothing_fits(self) -> Self:
+        fits = any(entry.ranking_level in ("strong", "good") for entry in self.ranking)
+        if fits and self.placeholder is not None:
+            raise ValueError("a strong or good Candidate fits: set placeholder to null")
+        if not fits and self.placeholder is None:
+            raise ValueError("no Candidate is strong or good: write the placeholder")
+        return self
 
     @model_validator(mode="after")
     def ids_exist_once(self) -> Self:
@@ -144,9 +187,12 @@ class RankedCandidate(BaseModel):
 
     rank: int
     candidate: Candidate
-    ranking_level: RankingLevel
+    # None for the Placeholder Candidate: it is written for the role, not ranked against it.
+    ranking_level: RankingLevel | None
     strength: str
     risk: str
+    # A stand-in written for the Focus Role, not a sample Candidate; always ranked last.
+    is_placeholder: bool = False
 
 
 _RANK_INSTRUCTIONS = """\
@@ -154,6 +200,9 @@ Find the best Candidates for the Focus Role in this Technology Plan. Search with
 search_candidates using the role's key technologies and skills; search up to three times
 with different keywords if needed. Then rank the Candidates who fit at least partially,
 best first, each with one strength and one risk. Judge only skills, experience and fit.
+If no Candidate is strong or good for the role, also write one Placeholder Candidate: a
+realistic profile for this exact role, with one deliberate weak spot. It stands in for the
+applicants a real job posting would attract.
 """
 
 
@@ -184,14 +233,44 @@ async def rank_candidates(
                 risk=entry.risk,
             )
         )
+    if decision.placeholder is not None:
+        ranked.append(_placeholder_entry(decision.placeholder, rank=len(ranked) + 1))
     return ranked
 
 
+def _placeholder_entry(profile: PlaceholderProfile, rank: int) -> RankedCandidate:
+    """The Placeholder Candidate as the last entry in the ranking."""
+    candidate = Candidate(
+        id=PLACEHOLDER_ID,
+        name=PLACEHOLDER_NAME,
+        location="Not a real person",
+        headline=profile.headline,
+        years_experience=profile.years_experience,
+        skills=profile.skills,
+        experience_summary=profile.experience_summary,
+    )
+    return RankedCandidate(
+        rank=rank,
+        candidate=candidate,
+        ranking_level=None,
+        strength=profile.strength,
+        risk=profile.risk,
+        is_placeholder=True,
+    )
+
+
 def describe_ranking(ranked: list[RankedCandidate]) -> str:
-    if not ranked:
+    samples = [entry for entry in ranked if not entry.is_placeholder]
+    wrote_placeholder = len(samples) < len(ranked)
+    if not samples:
+        if wrote_placeholder:
+            return "No sample Candidate fits the Focus Role, so wrote a Placeholder Candidate"
         return "No sample Candidate fits the Focus Role"
-    top = ranked[0]
-    return (
-        f"Ranked {len(ranked)} Candidates on skills and fit; "
+    top = samples[0]
+    described = (
+        f"Ranked {len(samples)} Candidate{'s' if len(samples) != 1 else ''} on skills and fit; "
         f"top: {top.candidate.headline} ({top.ranking_level} on skills)"
     )
+    if wrote_placeholder:
+        described += "; none fits well, so added a Placeholder Candidate last"
+    return described

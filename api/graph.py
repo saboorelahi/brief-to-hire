@@ -168,7 +168,7 @@ def next_step(run: Run) -> NextStep | HumanGate | None:
         )
         return NextStep("find_candidates", HandoffEvent(to="Candidate Finder", reason=reason))
     if not run.ranked_candidates:
-        # The Placeholder Candidate comes in ticket 13.
+        # Not expected: when nobody fits, the Candidate Finder writes a Placeholder Candidate.
         return None
     chosen = run.ranked_candidate_to_interview()
     if chosen is None:
