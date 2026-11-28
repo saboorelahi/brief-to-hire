@@ -76,13 +76,14 @@ export type ChecklistItem = {
   note: string;
 };
 
-export type TechnologyPlanReview = {
+/** A Reviewer checklist, in display order. */
+export type Review = {
   items: ChecklistItem[];
 };
 
-export type InterviewQuestionsReview = {
-  items: ChecklistItem[];
-};
+export type TechnologyPlanReview = Review;
+
+export type InterviewQuestionsReview = Review;
 
 /** api/agents/interviewer.py */
 export type InterviewQuestion = {
@@ -215,6 +216,8 @@ export type Run = {
   technology_check: TechnologyCheck | null;
   technology_plan: TechnologyPlan | null;
   technology_plan_review: TechnologyPlanReview | null;
+  /** The Reviewer's failed check that sent the Technology Plan back, at most once. */
+  technology_plan_send_back: TechnologyPlanReview | null;
   bench_match: BenchMatch | null;
   /** Human Gate: what the user decided about a Close Match. */
   close_match_decision: CloseMatchDecision | null;
@@ -223,6 +226,8 @@ export type Run = {
   candidate_to_interview: string | null;
   interview_questions: InterviewQuestions | null;
   interview_questions_review: InterviewQuestionsReview | null;
+  /** The Reviewer's failed check that sent the questions back, at most once. */
+  interview_questions_send_back: InterviewQuestionsReview | null;
   /** Human Gate: the user's score for each question, in question order (null: not scored). */
   interview_scores: (InterviewScore | null)[] | null;
   /** Human Gate: what the user decided after the Interview. */
@@ -233,12 +238,22 @@ export type Run = {
 /** api/events.py */
 export type StepEvent = { type: "step"; agent: AgentName; message: string };
 export type HandoffEvent = { type: "handoff"; to: HandoffTarget; reason: string };
+/** The Reviewer sending work back to the agent that made it: that agent's handoff. */
+export type SendBackEvent = {
+  type: "send_back";
+  to: AgentName;
+  /** What is sent back, e.g. "the Technology Plan". */
+  work: string;
+  failed_items: ChecklistItem[];
+};
 export type ToolStepEvent = { type: "tool"; agent: AgentName; step: ToolStep };
 export type ChecklistEvent = {
   type: "checklist";
   agent: AgentName;
   title: string;
   items: ChecklistItem[];
+  /** A re-check after a send-back still failed: its concerns go to the Kickoff Summary. */
+  concerns_carried: boolean;
 };
 /** A point where the Run stops and waits for the user. */
 export type HumanGate = {
@@ -249,7 +264,12 @@ export type HumanGate = {
 export type RunUpdateEvent = { type: "run"; run: Run; human_gate: HumanGate | null };
 export type ErrorEvent = { type: "error"; message: string };
 
-export type SidePanelEvent = StepEvent | HandoffEvent | ToolStepEvent | ChecklistEvent;
+export type SidePanelEvent =
+  | StepEvent
+  | HandoffEvent
+  | SendBackEvent
+  | ToolStepEvent
+  | ChecklistEvent;
 export type StreamEvent = SidePanelEvent | RunUpdateEvent | ErrorEvent;
 
 /** api/sample_data.py */

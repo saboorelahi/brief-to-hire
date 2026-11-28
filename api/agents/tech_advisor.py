@@ -1,7 +1,8 @@
 """Tech Advisor: suggests technology options, or checks the client's chosen technology, then
-builds the Technology Plan.
+builds the Technology Plan, and fixes it when the Reviewer sends it back.
 
-One agent with three tasks: `suggest_options`, `check_technology` and `build_technology_plan`.
+One agent with four tasks: `suggest_options`, `check_technology`, `build_technology_plan` and
+`revise_technology_plan`.
 """
 
 from typing import Self
@@ -11,7 +12,7 @@ from pydantic_ai import Agent
 
 from api.agents.project_reader import ProjectReading
 from api.llm_call import call_agent
-from api.prompt_blocks import brief_block, data_block
+from api.prompt_blocks import brief_block, concerns_block, data_block
 
 MODEL_ENV_VAR = "TECH_ADVISOR_MODEL"
 # Most words in an option's name, not counting '+'.
@@ -216,6 +217,41 @@ async def build_technology_plan(
         tech_advisor,
         prompt,
         task_instructions=_TECHNOLOGY_PLAN_INSTRUCTIONS,
+        output_type=TechnologyPlan,
+        model_env_var=MODEL_ENV_VAR,
+        retries=2,  # room to fix a Focus Role that isn't one of the roles
+    )
+
+
+_REVISE_INSTRUCTIONS = """\
+The Reviewer sent your Technology Plan back with the concerns below. Write the fixed
+Technology Plan: resolve every concern, keep what was fine, and keep the same technology.
+If a concern can't be fully resolved (for example a deadline in the Brief that is too short),
+make the plan as sound as you can.
+"""
+
+
+async def revise_technology_plan(
+    brief_text: str,
+    reading: ProjectReading,
+    technology: TechnologyOption | TechnologyCheck,
+    technology_plan: TechnologyPlan,
+    concerns: list[str],
+) -> TechnologyPlan:
+    """Task: fix the Technology Plan the Reviewer sent back, resolving its concerns."""
+    prompt = "\n\n".join(
+        [
+            brief_block(brief_text),
+            data_block("project_reading", reading),
+            technology_choice_block(technology),
+            data_block("technology_plan", technology_plan),
+            concerns_block(concerns),
+        ]
+    )
+    return await call_agent(
+        tech_advisor,
+        prompt,
+        task_instructions=_TECHNOLOGY_PLAN_INSTRUCTIONS + "\n" + _REVISE_INSTRUCTIONS,
         output_type=TechnologyPlan,
         model_env_var=MODEL_ENV_VAR,
         retries=2,  # room to fix a Focus Role that isn't one of the roles

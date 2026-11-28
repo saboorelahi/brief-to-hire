@@ -6,9 +6,11 @@ import {
   Flag,
   Hand,
   Loader2,
+  Undo2,
   Wrench,
 } from "lucide-react";
 import type { SidePanelEvent } from "../api/types";
+import { concernText } from "./ReviewerNotes";
 
 type Props = {
   events: SidePanelEvent[];
@@ -22,9 +24,14 @@ type Props = {
 /** Streams each agent's work live: handoffs with their reasons, steps and checklists. */
 export function SidePanel({ events, running, waitingFor, finished }: Props) {
   const last = events.at(-1);
-  // An agent is working from its handoff until its result step; tool steps happen meanwhile.
+  // An agent is working from its handoff (or send-back) until its result step; tool steps
+  // happen meanwhile.
   const lastAgent =
-    last?.type === "handoff" ? last.to : last?.type === "tool" ? last.agent : null;
+    last?.type === "handoff" || last?.type === "send_back"
+      ? last.to
+      : last?.type === "tool"
+        ? last.agent
+        : null;
   const workingAgent = running ? lastAgent : null;
 
   return (
@@ -79,6 +86,21 @@ function SidePanelEntry({ event }: { event: SidePanelEvent }) {
           </span>
         </div>
       );
+    case "send_back":
+      return (
+        <div className="flex items-start gap-2 rounded-md bg-amber-50 p-2 text-amber-900">
+          <Undo2 className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <div>
+            <span className="font-medium">Reviewer</span> sent {event.work} back to the{" "}
+            <span className="font-medium">{event.to}</span> to fix:
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs">
+              {event.failed_items.map((item, index) => (
+                <li key={index}>{concernText(item)}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      );
     case "step":
       return (
         <div className="flex items-start gap-2">
@@ -123,6 +145,12 @@ function SidePanelEntry({ event }: { event: SidePanelEvent }) {
               </li>
             ))}
           </ul>
+          {event.concerns_carried && (
+            <p className="text-xs font-medium text-amber-800">
+              Already sent back once, so the Run continues; these concerns go into the Kickoff
+              Summary's risk notes.
+            </p>
+          )}
         </div>
       );
   }

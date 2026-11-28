@@ -47,12 +47,14 @@ export function newRun(brief: Brief): Run {
     technology_check: null,
     technology_plan: null,
     technology_plan_review: null,
+    technology_plan_send_back: null,
     bench_match: null,
     close_match_decision: null,
     ranked_candidates: null,
     candidate_to_interview: null,
     interview_questions: null,
     interview_questions_review: null,
+    interview_questions_send_back: null,
     interview_scores: null,
     interview_decision: null,
     kickoff_summary: null,
@@ -71,6 +73,7 @@ export function runReducer(state: RunAppState, action: RunAction): RunAppState {
       switch (event.type) {
         case "step":
         case "handoff":
+        case "send_back":
         case "tool":
         case "checklist":
           return { ...state, sidePanel: [...state.sidePanel, event] };

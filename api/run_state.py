@@ -45,6 +45,9 @@ class Run(BaseModel):
     technology_check: TechnologyCheck | None = None
     technology_plan: TechnologyPlan | None = None
     technology_plan_review: TechnologyPlanReview | None = None
+    # The Reviewer's failed check that sent the Technology Plan back to the Tech Advisor. Set
+    # at most once: a second failed check doesn't send it back again (§5.3).
+    technology_plan_send_back: TechnologyPlanReview | None = None
     bench_match: BenchMatch | None = None
     close_match_decision: CloseMatchDecision | None = None
     ranked_candidates: list[RankedCandidate] | None = None
@@ -52,6 +55,8 @@ class Run(BaseModel):
     candidate_to_interview: str | None = None
     interview_questions: InterviewQuestions | None = None
     interview_questions_review: InterviewQuestionsReview | None = None
+    # The Reviewer's failed check that sent the questions back to the Interviewer, at most once.
+    interview_questions_send_back: InterviewQuestionsReview | None = None
     # Human Gate: the user's score for each question, in question order (None: not scored).
     interview_scores: list[InterviewScore | None] | None = None
     interview_decision: InterviewDecision | None = None
@@ -98,6 +103,13 @@ class Run(BaseModel):
         """Whether the Interview is labelled Fit, once every answer is scored."""
         average = self.interview_average()
         return None if average is None else average >= FIT_THRESHOLD
+
+    @model_validator(mode="after")
+    def send_back_has_concerns(self) -> Self:
+        for send_back in (self.technology_plan_send_back, self.interview_questions_send_back):
+            if send_back is not None and not send_back.concerns():
+                raise ValueError("a send-back needs at least one failed checklist item")
+        return self
 
     @model_validator(mode="after")
     def chosen_candidate_is_ranked(self) -> Self:

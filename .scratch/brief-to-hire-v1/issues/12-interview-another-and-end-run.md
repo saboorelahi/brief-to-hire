@@ -9,3 +9,7 @@
 - [ ] Interview another Candidate offers only Candidates not yet interviewed and produces fresh questions
 - [ ] Several Interviews in one Run work, and Hire after any of them works
 - [ ] End the Run produces a Kickoff Summary with the Focus Role marked open
+
+## Comments
+
+**2026-11-28, from ticket 11 (Claude):** when the Interviewer writes questions for another Candidate, clear `interview_questions_send_back` along with the questions, review and scores. Otherwise the new Candidate's questions can never be sent back.

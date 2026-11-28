@@ -1,4 +1,4 @@
-import { CircleAlert, MessageSquareText } from "lucide-react";
+import { MessageSquareText } from "lucide-react";
 import { FIT_THRESHOLD } from "../api/types";
 import type {
   InterviewQuestions,
@@ -6,11 +6,14 @@ import type {
   InterviewScore,
   RankedCandidate,
 } from "../api/types";
+import { ReviewerNotes } from "./ReviewerNotes";
 
 type Props = {
   chosen: RankedCandidate;
   questions: InterviewQuestions;
   review: InterviewQuestionsReview | null;
+  /** The Reviewer's failed check that sent the questions back once, if it did. */
+  sendBack: InterviewQuestionsReview | null;
   scores: (InterviewScore | null)[] | null;
   canScore: boolean;
   onScore: (questionIndex: number, score: InterviewScore) => void;
@@ -37,6 +40,7 @@ export function InterviewView({
   chosen,
   questions,
   review,
+  sendBack,
   scores,
   canScore,
   onScore,
@@ -47,7 +51,6 @@ export function InterviewView({
   const scoredCount = currentScores.filter((score) => score !== null).length;
   const allScored = scoredCount === questions.questions.length;
   const average = averageScore(currentScores);
-  const failedChecks = review?.items.filter((item) => !item.passed) ?? [];
 
   return (
     <section className="space-y-4">
@@ -63,15 +66,7 @@ export function InterviewView({
         </p>
       </div>
 
-      {failedChecks.length > 0 && (
-        <div className="flex items-start gap-2 rounded-md bg-amber-50 p-3 text-sm text-amber-900">
-          <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <div>
-            <span className="font-medium">The Reviewer flagged: </span>
-            {failedChecks.map((item) => `${item.label}: ${item.note}`).join(" ")}
-          </div>
-        </div>
-      )}
+      <ReviewerNotes work="the interview questions" review={review} sendBack={sendBack} />
 
       <ol className="space-y-3">
         {questions.questions.map((question, index) => (

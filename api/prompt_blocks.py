@@ -13,3 +13,9 @@ def brief_block(brief_text: str) -> str:
 def data_block(tag: str, data: BaseModel) -> str:
     """Earlier agents' typed output, as XML the model can read."""
     return format_as_xml(data, root_tag=tag)
+
+
+def concerns_block(concerns: list[str]) -> str:
+    """The Reviewer's concerns that sent work back, for the agent that fixes it."""
+    lines = "\n".join(f"- {concern}" for concern in concerns)
+    return f"<reviewer_concerns>\n{lines}\n</reviewer_concerns>"

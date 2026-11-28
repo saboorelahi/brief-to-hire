@@ -1,12 +1,16 @@
 import { Star } from "lucide-react";
-import type { TechnologyPlan } from "../api/types";
+import type { TechnologyPlan, TechnologyPlanReview } from "../api/types";
+import { ReviewerNotes } from "./ReviewerNotes";
 
 type Props = {
   plan: TechnologyPlan;
+  review: TechnologyPlanReview | null;
+  /** The Reviewer's failed check that sent the plan back once, if it did. */
+  sendBack: TechnologyPlanReview | null;
 };
 
 /** The Technology Plan: technology, rough size, roles, and the Focus Role with its reason. */
-export function TechnologyPlanView({ plan }: Props) {
+export function TechnologyPlanView({ plan, review, sendBack }: Props) {
   return (
     <section className="space-y-4">
       <div>
@@ -50,6 +54,8 @@ export function TechnologyPlanView({ plan }: Props) {
           })}
         </tbody>
       </table>
+      <ReviewerNotes work="the Technology Plan" review={review} sendBack={sendBack} />
+
       <p className="text-xs text-slate-500">
         This Run staffs the Focus Role. The other roles are listed as still to be staffed.
       </p>

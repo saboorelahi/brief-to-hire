@@ -1,6 +1,8 @@
 """Reviewer: checks other agents' work against fixed checklists, one task per checklist."""
 
-from pydantic import BaseModel, Field
+from typing import Self
+
+from pydantic import BaseModel, Field, model_validator
 from pydantic_ai import Agent
 
 from api.agents.candidate_finder import RankedCandidate
@@ -16,14 +18,29 @@ from api.llm_call import call_agent
 from api.prompt_blocks import brief_block, data_block
 
 MODEL_ENV_VAR = "REVIEWER_MODEL"
+# Most words in a checklist note. The note is shown in the side panel, the send-back and the
+# Kickoff Summary, so it must stay one short sentence. The model is asked for 25; the extra 10
+# words are slack, so a slightly long note doesn't cost a retry.
+NOTE_MAX_WORDS = 35
 
 
 class CheckResult(BaseModel):
-    passed: bool
+    # The note comes first, so the model reaches its finding before its verdict.
     note: str = Field(
-        description="One short plain sentence (at most 25 words) giving the reason; if it "
-        "failed, name the problem."
+        description="One short plain sentence (at most 25 words): your finding. If there is "
+        "a problem, name it."
     )
+    passed: bool = Field(
+        description="False only for a specific, real problem that the note names; otherwise true."
+    )
+
+    @model_validator(mode="after")
+    def short_note(self) -> Self:
+        if len(self.note.split()) > NOTE_MAX_WORDS:
+            raise ValueError(
+                "note is too long: give the finding in one plain sentence of at most 25 words"
+            )
+        return self
 
 
 class TechnologyPlanCheck(BaseModel):
@@ -60,7 +77,8 @@ class InterviewQuestionsCheck(BaseModel):
     sample_answers_correct: CheckResult = Field(
         title="The Sample Answers are correct",
         description="Is every Sample Answer technically correct and a fair example of a good "
-        "answer? If not, say which question is wrong.",
+        "answer? Fail only for a clear technical error, and say which question has it; an "
+        "answer that is correct but could say more passes.",
     )
 
 
@@ -80,16 +98,26 @@ def _checklist_items(check: BaseModel) -> list[ChecklistItem]:
     return items
 
 
-class TechnologyPlanReview(BaseModel):
-    """The Reviewer's checklist for the Technology Plan, in display order."""
+class Review(BaseModel):
+    """A Reviewer checklist, in display order."""
 
     items: list[ChecklistItem]
 
+    def failed_items(self) -> list[ChecklistItem]:
+        """The Reviewer's concerns. Any concern sends the work back once."""
+        return [item for item in self.items if not item.passed]
 
-class InterviewQuestionsReview(BaseModel):
-    """The Reviewer's checklist for the interview questions, in display order."""
+    def concerns(self) -> list[str]:
+        """The failed items as plain lines, for the agent that fixes the work."""
+        return [f"{item.label}: no. {item.note}" for item in self.failed_items()]
 
-    items: list[ChecklistItem]
+
+class TechnologyPlanReview(Review):
+    """The Reviewer's checklist for the Technology Plan."""
+
+
+class InterviewQuestionsReview(Review):
+    """The Reviewer's checklist for the interview questions."""
 
 
 _ROLE = """\
@@ -131,6 +159,7 @@ async def review_technology_plan(
         task_instructions=_TECHNOLOGY_PLAN_INSTRUCTIONS,
         output_type=TechnologyPlanCheck,
         model_env_var=MODEL_ENV_VAR,
+        retries=2,  # room to shorten a long note
     )
     return TechnologyPlanReview(items=_checklist_items(check))
 
@@ -155,5 +184,6 @@ async def review_interview_questions(
         task_instructions=_INTERVIEW_QUESTIONS_INSTRUCTIONS,
         output_type=InterviewQuestionsCheck,
         model_env_var=MODEL_ENV_VAR,
+        retries=2,  # room to shorten a long note
     )
     return InterviewQuestionsReview(items=_checklist_items(check))

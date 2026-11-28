@@ -286,13 +286,15 @@ def build_kickoff_summary(run: "Run") -> KickoffSummary:
 
     risks = []
     reviews = [
-        ("Technology Plan", run.technology_plan_review),
-        ("interview questions", run.interview_questions_review),
+        ("Technology Plan", run.technology_plan_review, run.technology_plan_send_back),
+        ("interview questions", run.interview_questions_review, run.interview_questions_send_back),
     ]
-    for subject, review in reviews:
-        for item in review.items if review else []:
-            if not item.passed:
-                risks.append(f"Reviewer concern about the {subject}: {_sentence(item.note)}")
+    for subject, review, send_back in reviews:
+        still_open = ", still open after one send-back" if send_back else ""
+        for item in review.failed_items() if review else []:
+            risks.append(
+                f"Reviewer concern about the {subject}{still_open}: {_sentence(item.note)}"
+            )
     risks += staffing.risks
     choice = run.technology_choice()
     if isinstance(choice, TechnologyCheck):

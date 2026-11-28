@@ -36,6 +36,17 @@ class HandoffEvent(BaseModel):
     reason: str
 
 
+class SendBackEvent(BaseModel):
+    """The Reviewer sending work back to the agent that made it, with its failed checklist
+    items, for the side panel. It is that agent's handoff."""
+
+    type: Literal["send_back"] = "send_back"
+    to: AgentName
+    # What is sent back, e.g. "the Technology Plan".
+    work: str
+    failed_items: list[ChecklistItem]
+
+
 class ToolStepEvent(BaseModel):
     """A tool call an agent made, or its result, for the side panel."""
 
@@ -51,6 +62,9 @@ class ChecklistEvent(BaseModel):
     agent: AgentName
     title: str
     items: list[ChecklistItem]
+    # A re-check after a send-back still failed: the Run continues, and its concerns are
+    # carried into the Kickoff Summary's risk notes.
+    concerns_carried: bool = False
 
 
 class HumanGate(BaseModel):
@@ -75,4 +89,4 @@ class ErrorEvent(BaseModel):
     message: str
 
 
-SidePanelEvent = StepEvent | HandoffEvent | ToolStepEvent | ChecklistEvent
+SidePanelEvent = StepEvent | HandoffEvent | SendBackEvent | ToolStepEvent | ChecklistEvent

@@ -133,7 +133,13 @@ export default function App() {
 
                 {run.technology_check && <TechnologyCheckView check={run.technology_check} />}
 
-                {run.technology_plan && <TechnologyPlanView plan={run.technology_plan} />}
+                {run.technology_plan && (
+                  <TechnologyPlanView
+                    plan={run.technology_plan}
+                    review={run.technology_plan_review}
+                    sendBack={run.technology_plan_send_back}
+                  />
+                )}
 
                 {run.bench_match && run.technology_plan && (
                   <BenchMatchView
@@ -159,6 +165,7 @@ export default function App() {
                     chosen={chosenCandidate}
                     questions={run.interview_questions}
                     review={run.interview_questions_review}
+                    sendBack={run.interview_questions_send_back}
                     scores={run.interview_scores}
                     canScore={status === "stopped" && humanGate?.kind === "interview"}
                     onScore={scoreAnswer}

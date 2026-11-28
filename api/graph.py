@@ -1,7 +1,8 @@
 """The LangGraph graph: routes between agents, never pauses (ADR 0001).
 
 Each request starts at the router, which picks the next agent from the Run state and emits
-the handoff with its reason. Every agent node returns to the router. When the next step is a
+the handoff with its reason, or the Reviewer's send-back with its concerns. Every agent node
+returns to the router. When the next step is a
 Human Gate (or not built yet), the router ends the graph, and the browser holds the Run state
 until the user acts. Compiled without a checkpointer; no node calls interrupt().
 """
@@ -17,19 +18,28 @@ from api.agents.candidate_finder import describe_ranking, rank_candidates
 from api.agents.interviewer import (
     QUESTION_COUNT,
     describe_interview_questions,
+    revise_interview_questions,
     write_interview_questions,
 )
 from api.agents.project_reader import describe_reading, read_brief
-from api.agents.reviewer import review_interview_questions, review_technology_plan
+from api.agents.reviewer import Review, review_interview_questions, review_technology_plan
 from api.agents.tech_advisor import (
     build_technology_plan,
     check_technology,
     describe_options,
     describe_technology_check,
     describe_technology_plan,
+    revise_technology_plan,
     suggest_options,
 )
-from api.events import ChecklistEvent, HandoffEvent, HumanGate, StepEvent, ToolStepEvent
+from api.events import (
+    ChecklistEvent,
+    HandoffEvent,
+    HumanGate,
+    SendBackEvent,
+    StepEvent,
+    ToolStepEvent,
+)
 from api.kickoff_summary import build_kickoff_summary
 from api.run_state import Run
 
@@ -39,10 +49,12 @@ NodeName = Literal[
     "check_technology",
     "build_technology_plan",
     "review_technology_plan",
+    "revise_technology_plan",
     "match_bench",
     "find_candidates",
     "write_interview_questions",
     "review_interview_questions",
+    "revise_interview_questions",
     "write_kickoff_summary",
 ]
 WORK_NODES: tuple[NodeName, ...] = get_args(NodeName)
@@ -66,7 +78,7 @@ INTERVIEW = HumanGate(
 @dataclass(frozen=True)
 class NextStep:
     node: NodeName
-    handoff: HandoffEvent
+    handoff: HandoffEvent | SendBackEvent
 
 
 def next_step(run: Run) -> NextStep | HumanGate | None:
@@ -109,9 +121,22 @@ def next_step(run: Run) -> NextStep | HumanGate | None:
             ),
         )
     if run.technology_plan_review is None:
+        revised = run.technology_plan_send_back is not None
         return NextStep(
             "review_technology_plan",
-            HandoffEvent(to="Reviewer", reason="to check the Technology Plan"),
+            HandoffEvent(
+                to="Reviewer",
+                reason=f"to check the {'fixed ' if revised else ''}Technology Plan",
+            ),
+        )
+    if run.technology_plan_review.failed_items() and run.technology_plan_send_back is None:
+        return NextStep(
+            "revise_technology_plan",
+            SendBackEvent(
+                to="Tech Advisor",
+                work="the Technology Plan",
+                failed_items=run.technology_plan_review.failed_items(),
+            ),
         )
     if run.bench_match is None:
         return NextStep(
@@ -155,9 +180,22 @@ def next_step(run: Run) -> NextStep | HumanGate | None:
             ),
         )
     if run.interview_questions_review is None:
+        revised = run.interview_questions_send_back is not None
         return NextStep(
             "review_interview_questions",
-            HandoffEvent(to="Reviewer", reason="to check the interview questions"),
+            HandoffEvent(
+                to="Reviewer",
+                reason=f"to check the {'fixed ' if revised else ''}interview questions",
+            ),
+        )
+    if run.interview_questions_review.failed_items() and run.interview_questions_send_back is None:
+        return NextStep(
+            "revise_interview_questions",
+            SendBackEvent(
+                to="Interviewer",
+                work="the interview questions",
+                failed_items=run.interview_questions_review.failed_items(),
+            ),
         )
     if run.interview_decision is None:
         # Interviewing another Candidate and ending the Run come in ticket 12.
@@ -195,6 +233,21 @@ def human_gate(run: Run) -> HumanGate | None:
 # A node may also forward its agent's tool steps as they happen (match_bench_node,
 # find_candidates_node).
 # The router only sends work here once the fields they read are set.
+
+
+def _checklist_event(
+    title: str, fixed_title: str, review: Review, send_back: Review | None
+) -> ChecklistEvent:
+    """The Reviewer's checklist for the side panel. A re-check after a send-back gets the fixed
+    title; if it still fails, its concerns are carried, not sent back again."""
+    if send_back is None:
+        return ChecklistEvent(agent="Reviewer", title=title, items=review.items)
+    return ChecklistEvent(
+        agent="Reviewer",
+        title=fixed_title,
+        items=review.items,
+        concerns_carried=bool(review.failed_items()),
+    )
 
 
 async def project_reader_node(run: Run) -> dict[str, Any]:
@@ -235,9 +288,36 @@ async def review_technology_plan_node(run: Run) -> dict[str, Any]:
         run.brief.text, run.project_reading, choice, run.technology_plan
     )
     get_stream_writer()(
-        ChecklistEvent(agent="Reviewer", title="Technology Plan checklist", items=review.items)
+        _checklist_event(
+            "Technology Plan checklist",
+            "Fixed Technology Plan checklist",
+            review,
+            run.technology_plan_send_back,
+        )
     )
     return {"technology_plan_review": review}
+
+
+async def revise_technology_plan_node(run: Run) -> dict[str, Any]:
+    choice = run.technology_choice()
+    assert run.project_reading is not None and run.technology_plan is not None
+    assert choice is not None and run.technology_plan_review is not None
+    review = run.technology_plan_review
+    technology_plan = await revise_technology_plan(
+        run.brief.text, run.project_reading, choice, run.technology_plan, review.concerns()
+    )
+    get_stream_writer()(
+        StepEvent(
+            agent="Tech Advisor",
+            message=f"Fixed the Technology Plan. {describe_technology_plan(technology_plan)}",
+        )
+    )
+    # The failed review is kept as the send-back, so the fixed plan is checked again only once.
+    return {
+        "technology_plan": technology_plan,
+        "technology_plan_review": None,
+        "technology_plan_send_back": review,
+    }
 
 
 async def match_bench_node(run: Run) -> dict[str, Any]:
@@ -280,9 +360,36 @@ async def review_interview_questions_node(run: Run) -> dict[str, Any]:
     assert chosen is not None
     review = await review_interview_questions(run.technology_plan, chosen, run.interview_questions)
     get_stream_writer()(
-        ChecklistEvent(agent="Reviewer", title="Interview questions checklist", items=review.items)
+        _checklist_event(
+            "Interview questions checklist",
+            "Fixed interview questions checklist",
+            review,
+            run.interview_questions_send_back,
+        )
     )
     return {"interview_questions_review": review}
+
+
+async def revise_interview_questions_node(run: Run) -> dict[str, Any]:
+    assert run.technology_plan is not None and run.interview_questions is not None
+    assert run.interview_questions_review is not None
+    chosen = run.ranked_candidate_to_interview()
+    assert chosen is not None
+    review = run.interview_questions_review
+    questions = await revise_interview_questions(
+        run.technology_plan, chosen, run.interview_questions, review.concerns()
+    )
+    get_stream_writer()(
+        StepEvent(
+            agent="Interviewer",
+            message=f"Fixed the questions. {describe_interview_questions(questions)}",
+        )
+    )
+    return {
+        "interview_questions": questions,
+        "interview_questions_review": None,
+        "interview_questions_send_back": review,
+    }
 
 
 def write_kickoff_summary_node(run: Run) -> dict[str, Any]:
@@ -296,10 +403,12 @@ _builder.add_node("suggest_options", suggest_options_node)
 _builder.add_node("check_technology", check_technology_node)
 _builder.add_node("build_technology_plan", build_technology_plan_node)
 _builder.add_node("review_technology_plan", review_technology_plan_node)
+_builder.add_node("revise_technology_plan", revise_technology_plan_node)
 _builder.add_node("match_bench", match_bench_node)
 _builder.add_node("find_candidates", find_candidates_node)
 _builder.add_node("write_interview_questions", write_interview_questions_node)
 _builder.add_node("review_interview_questions", review_interview_questions_node)
+_builder.add_node("revise_interview_questions", revise_interview_questions_node)
 _builder.add_node("write_kickoff_summary", write_kickoff_summary_node)
 _builder.add_edge(START, "router")
 _builder.add_conditional_edges("router", route_from_router, [*WORK_NODES, END])

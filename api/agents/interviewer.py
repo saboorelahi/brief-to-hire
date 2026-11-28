@@ -1,5 +1,5 @@
 """Interviewer: writes 10 interview questions, each with a Sample Answer, aimed at the chosen
-Candidate's weak spots for the Focus Role.
+Candidate's weak spots for the Focus Role, and fixes them when the Reviewer sends them back.
 
 Like the Candidate Finder, it sees the Candidate's anonymised profile only: no name or
 location. The app never grades answers; the user scores them.
@@ -11,7 +11,7 @@ from pydantic_ai import Agent
 from api.agents.candidate_finder import RankedCandidate, anonymous_profile
 from api.agents.tech_advisor import TechnologyPlan, focus_role_prompt
 from api.llm_call import call_agent
-from api.prompt_blocks import data_block
+from api.prompt_blocks import concerns_block, data_block
 from api.sample_data import Candidate
 from api.skill_search import skill_matches
 
@@ -104,6 +104,37 @@ async def write_interview_questions(
         interviewer,
         interview_prompt(technology_plan, chosen),
         task_instructions=_QUESTIONS_INSTRUCTIONS,
+        output_type=InterviewQuestions,
+        model_env_var=MODEL_ENV_VAR,
+        retries=2,  # room to fix a wrong question count
+    )
+
+
+_REVISE_INSTRUCTIONS = """\
+The Reviewer sent your interview back with the concerns below. Write the fixed interview:
+resolve every concern, keep the questions and Sample Answers that were fine, and still write
+exactly the required number of questions.
+"""
+
+
+async def revise_interview_questions(
+    technology_plan: TechnologyPlan,
+    chosen: RankedCandidate,
+    questions: InterviewQuestions,
+    concerns: list[str],
+) -> InterviewQuestions:
+    """Task: fix the questions the Reviewer sent back, resolving its concerns."""
+    prompt = "\n\n".join(
+        [
+            interview_prompt(technology_plan, chosen),
+            data_block("interview", questions),
+            concerns_block(concerns),
+        ]
+    )
+    return await call_agent(
+        interviewer,
+        prompt,
+        task_instructions=_QUESTIONS_INSTRUCTIONS + "\n" + _REVISE_INSTRUCTIONS,
         output_type=InterviewQuestions,
         model_env_var=MODEL_ENV_VAR,
         retries=2,  # room to fix a wrong question count
