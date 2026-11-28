@@ -26,3 +26,11 @@
 - **Tested:**
   - No-LLM: a failure at each of the 8 agent stages, on both the technology-open and technology-chosen paths, gives the message, keeps the earlier work, and recovers on Retry. Only the failed agent runs twice.
   - Browser (Playwright, 14 checks): connection dropped after the Reviewer (the Technology Plan is kept and not rebuilt on Retry), simulated Interviewer failure → Retry, rejected Run (no Retry), refresh warning, and New Run.
+
+**2026-11-28, deployed tickets 11, 12, 13 and 16 to https://brief-to-hire.vercel.app (Claude):** Live tests in the browser:
+- Brightpath Tutors Brief: Technology Plan and interview questions each sent back once; open concerns carried into the summary; Hire.
+- Grocery: two Interviews, then End the Run, with the Focus Role still open.
+- Harbourline Salesforce Brief: Placeholder Candidate interviewed and hired.
+- The 14 safety checks.
+
+All passed with one-page summaries. My test script's "Run finished" check once raced the final event, because the summary now arrives a moment earlier with the progress event. The screenshot shows the side panel does end with "Run finished".
