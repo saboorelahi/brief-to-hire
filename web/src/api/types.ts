@@ -285,7 +285,8 @@ export type HumanGate = {
 /** The Run state after an agent finished, mid-request: kept so Retry doesn't redo work. */
 export type RunProgressEvent = { type: "progress"; run: Run };
 export type RunUpdateEvent = { type: "run"; run: Run; human_gate: HumanGate | null };
-export type ErrorEvent = { type: "error"; message: string };
+/** `budget_used_up`: the demo budget is gone; shown as a calm notice with no Retry. */
+export type ErrorEvent = { type: "error"; message: string; budget_used_up: boolean };
 
 export type SidePanelEvent =
   | StepEvent

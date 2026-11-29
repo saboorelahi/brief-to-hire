@@ -25,6 +25,7 @@ from pydantic_ai.exceptions import (
 )
 
 from api.model_factory import ModelConfigError, build_model
+from api.spend import DEMO_BUDGET_USED_UP
 from api.tool_steps import ToolStepSink
 
 LLM_CALL_TIMEOUT_SECONDS = 60
@@ -33,27 +34,32 @@ logger = logging.getLogger(__name__)
 
 
 class LlmCallError(Exception):
-    """An agent call failed. `str(error)` is the message to show the user."""
+    """An agent call failed. `str(error)` is the message to show the user; `budget_used_up`
+    is True when the gateway refused because the demo budget is gone."""
 
-
-_BUDGET_USED_UP = "the AI budget for this demo is used up, so no more agent steps can run"
+    def __init__(self, message: str, *, budget_used_up: bool = False) -> None:
+        super().__init__(message)
+        self.budget_used_up = budget_used_up
 
 
 def _provider_says_budget(error: ModelAPIError) -> bool:
     """Whether the AI service's own error reply says the spending budget is used up. LiteLLM
-    answers that with an ordinary 4xx (type "budget_exceeded"). Only the provider's reply is
-    checked, never the model's answer, which may quote a Brief that talks about budgets."""
+    answers that with an ordinary 4xx: type "budget_exceeded", message "Budget has been
+    exceeded!". Only the provider's reply is checked, never the model's answer, which may
+    quote a Brief that talks about budgets."""
     parts = [getattr(error, "provider_error_type", None), getattr(error, "body", None)]
-    return "budget" in " ".join(str(part) for part in parts if part is not None).lower()
+    text = " ".join(str(part) for part in parts if part is not None).lower()
+    return "budget_exceeded" in text or "budget has been exceeded" in text
+
+
+def _is_budget_refusal(error: Exception) -> bool:
+    return isinstance(error, ModelQuotaExceededError) or (
+        isinstance(error, ModelAPIError) and _provider_says_budget(error)
+    )
 
 
 def _user_message(agent_name: str, error: Exception) -> str:
     match error:
-        # First: a budget refusal can arrive as any of the API errors below.
-        case ModelQuotaExceededError():
-            reason = _BUDGET_USED_UP
-        case ModelAPIError() if _provider_says_budget(error):
-            reason = _BUDGET_USED_UP
         case RunTimedOut():
             reason = f"it took longer than {LLM_CALL_TIMEOUT_SECONDS} seconds"
         case ModelTimeoutError():
@@ -109,5 +115,8 @@ async def call_agent[OutputT](
         )
     except Exception as error:
         logger.exception("%s call failed", agent_name)
+        if _is_budget_refusal(error):
+            # Checked first: a budget refusal can arrive as any of the API errors.
+            raise LlmCallError(DEMO_BUDGET_USED_UP, budget_used_up=True) from error
         raise LlmCallError(_user_message(agent_name, error)) from error
     return result.output

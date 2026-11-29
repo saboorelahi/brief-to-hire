@@ -1,3 +1,4 @@
+import { Info } from "lucide-react";
 import { useEffect, useReducer, useRef } from "react";
 import { ApiError, streamRunStage } from "./api/client";
 import type {
@@ -231,7 +232,17 @@ export default function App() {
 
               {run.kickoff_summary && <KickoffSummaryView summary={run.kickoff_summary} />}
 
-              {error && (
+              {error && state.budgetUsedUp && (
+                <div
+                  role="status"
+                  className="print:hidden flex items-start gap-2 rounded-md bg-slate-100 p-3 text-sm text-slate-800"
+                >
+                  <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              {error && !state.budgetUsedUp && (
                 <div role="alert" className="print:hidden flex items-center justify-between gap-3 rounded-md bg-red-50 p-3 text-sm text-red-800">
                   <span>{error}</span>
                   {status === "failed" && state.canRetry && (

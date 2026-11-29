@@ -23,6 +23,8 @@ export type RunAppState = {
   error: string | null;
   /** Whether Retry can help after the failure: false when the server rejected the Run. */
   canRetry: boolean;
+  /** The demo budget is used up: `error` is shown as a calm notice, not as a failure. */
+  budgetUsedUp: boolean;
 };
 
 export type RunAction =
@@ -41,6 +43,7 @@ export const initialRunAppState: RunAppState = {
   sidePanel: [],
   error: null,
   canRetry: true,
+  budgetUsedUp: false,
 };
 
 export function newRun(brief: Brief): Run {
@@ -123,12 +126,24 @@ export function runReducer(state: RunAppState, action: RunAction): RunAppState {
         case "run":
           return { ...state, status: "stopped", run: event.run, humanGate: event.human_gate };
         case "error":
-          return { ...state, status: "failed", error: event.message, canRetry: true };
+          return {
+            ...state,
+            status: "failed",
+            error: event.message,
+            canRetry: !event.budget_used_up,
+            budgetUsedUp: event.budget_used_up,
+          };
       }
       return state;
     }
     case "failed":
-      return { ...state, status: "failed", error: action.message, canRetry: action.canRetry };
+      return {
+        ...state,
+        status: "failed",
+        error: action.message,
+        canRetry: action.canRetry,
+        budgetUsedUp: false,
+      };
     case "scored": {
       const run = state.run;
       if (!run?.interview_questions) return state;

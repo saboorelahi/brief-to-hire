@@ -96,6 +96,8 @@ class ErrorEvent(BaseModel):
 
     type: Literal["error"] = "error"
     message: str
+    # The demo budget is used up: shown as a calm notice, with no Retry (it can't help).
+    budget_used_up: bool = False
 
 
 SidePanelEvent = StepEvent | HandoffEvent | SendBackEvent | ToolStepEvent | ChecklistEvent
