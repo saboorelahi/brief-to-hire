@@ -618,7 +618,7 @@ function SidePanelEntry({ event }: { event: SidePanelEvent }) {
           </ul>
           {event.concerns_carried && (
             <p className="rounded-md bg-gate-subtle px-2.5 py-1.5 font-medium text-gate">
-              Already sent back once, so the Run continues; these concerns go into the Kickoff
+              Not sent back again, so the Run continues; these concerns go into the Kickoff
               Summary's risk notes.
             </p>
           )}

@@ -18,7 +18,8 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 import api.graph
 import api.spend
-from api.agents.reviewer import TechnologyPlanReview
+from api.agents.interviewer import InterviewQuestions, QuestionChange
+from api.agents.reviewer import InterviewQuestionsReview, TechnologyPlanReview
 from api.agents.tech_advisor import TechnologyPlan
 from api.domain_types import TechnologyStatus
 from api.llm_call import LlmCallError, call_agent
@@ -166,6 +167,46 @@ def test_a_failed_technology_plan_is_sent_back_once_and_checked_again(
     assert agents.calls["revise_technology_plan"] == 1
     # The Run moved on after the second check, to the user's choice of role.
     assert events[-1]["human_gate"]["kind"] == "choose_role"
+
+
+@pytest.mark.parametrize("review_passes", [True, False])
+def test_a_question_change_is_rewritten_checked_once_and_back_at_the_interview(
+    monkeypatch: pytest.MonkeyPatch, review_passes: bool
+) -> None:
+    FakeAgents(monkeypatch)
+    reasons: list[object] = []
+    reviews: list[InterviewQuestionsReview] = []
+
+    async def revise(*args: object) -> InterviewQuestions:
+        reasons.append(args[3])
+        return make.questions()
+
+    async def review(*_args: object) -> InterviewQuestionsReview:
+        reviews.append(make.questions_review(True, review_passes, True))
+        return reviews[-1]
+
+    monkeypatch.setattr(api.graph, "revise_interview_questions", revise)
+    monkeypatch.setattr(api.graph, "review_interview_questions", review)
+    run = make.run_until("interview_questions_review", question_change={"note": "Harder"})
+    events = _stream(run)
+
+    panel = [event for event in events if event["type"] not in ("progress", "run")]
+    assert [(event["type"], event.get("to") or event.get("agent")) for event in panel] == [
+        ("handoff", "Interviewer"),
+        ("step", "Interviewer"),
+        ("handoff", "Reviewer"),
+        ("checklist", "Reviewer"),
+    ]
+    assert panel[0]["reason"] == "to change the questions as you asked: Harder"
+    assert panel[2]["reason"] == "to check the changed questions"
+    assert panel[3]["title"] == "Changed interview questions checklist"
+    assert panel[3]["concerns_carried"] is not review_passes
+    assert reasons == [QuestionChange(note="Harder")]
+    assert len(reviews) == 1  # one change, one check: never sent back
+    last = events[-1]
+    assert last["human_gate"]["kind"] == "interview"
+    assert last["run"]["question_change"] == {"note": "Harder"}
+    assert last["run"]["questions_changed"] is True
 
 
 def test_every_staffing_agent_works_on_the_role_the_user_chose(

@@ -139,5 +139,19 @@ def test_concerns_still_open_after_a_send_back_are_risk_notes() -> None:
     )
 
 
+def test_a_concern_about_the_changed_questions_is_a_risk_note() -> None:
+    run = make.run_until(
+        "interview_scores",
+        # Sent back once earlier, then changed as the user asked: the concern is the new set's.
+        interview_questions_send_back=make.questions_review(False),
+        interview_questions_review=make.questions_review(True, False),
+        question_change={"note": "Harder"},
+        questions_changed=True,
+        interview_decision="hire",
+    )
+    summary = build_kickoff_summary(run)
+    assert "Reviewer concern about the changed interview questions: Note 1." in summary.risk_notes
+
+
 def test_dates_read_like_27_dec_2026() -> None:
     assert format_day(date(2026, 12, 27)) == "27 Dec 2026"

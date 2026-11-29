@@ -21,6 +21,6 @@ Brief-to-Hire turns a client's project Brief into a Technology Plan, a staffed r
 - The **Interviewer** writes 10 questions aimed at the Candidate's weak spots, with Sample Answers.
 - The **Reviewer** checks the Technology Plan and the interview questions against visible checklists and sends failed work back once.
 
-Agents' results decide the route: technology options or a check, the Bench or hiring. People decide at Human Gates: the technology, the role, assigning a colleague, which Candidate to interview, interview scores and the hire. A live side panel shows every step, tool call, checklist and handoff with its reason.
+Agents' results decide the route: technology options or a check, the Bench or hiring. People decide at Human Gates: the technology, the role, assigning a colleague, which Candidate to interview, asking for different questions, interview scores and the hire. A live side panel shows every step, tool call, checklist and handoff with its reason.
 
 **How it's built.** Pydantic AI agents, LangGraph routing and FastAPI streaming to a React app. The app works with any OpenAI-compatible model, uses only made-up data, saves nothing, and turns any model failure into a clear message. The first version covers one complete journey (one project, one role, one hire) on purpose, to stay within a fixed model budget; more roles per Run, document uploads and saved Runs plug into the same structure.

@@ -84,6 +84,7 @@ The flow diagram, with every agent, handoff and Human Gate, is kept in one place
 
 - The Interviewer writes **10 questions** aimed at the chosen Candidate's weak spots, each with a **Sample Answer**.
 - The Reviewer checks the questions against a checklist: they fit the Focus Role, they target this Candidate's weak spots, and the Sample Answers are correct. It can send them back to the Interviewer **once**.
+- Before scoring, the user can ask the Interviewer **once per Candidate** to change the questions, in their own words (for example "harder", "more on system design", "fewer theory questions"; at most 300 characters, or empty for a different set on the same weak spots). The Interviewer rewrites the 10 questions with Sample Answers, and the Reviewer checks the new set once: a failed item is shown and carried into the Kickoff Summary's risk notes, not sent back. The Run then returns to the Interview. After **Interview another Candidate**, the next Candidate can have one change too.
 - The person running the Interview asks the questions and types a score from 1 to 5 next to each answer. The app does not grade answers.
 - An average of 3.5 or higher is labelled **Fit**; lower is **Not a fit**. The label is advice only.
 - The user then chooses one of:
