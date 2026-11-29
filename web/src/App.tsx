@@ -473,7 +473,7 @@ export default function App() {
                 <StageRequestProvider value={stageRequest}>
                   <div className="space-y-5 print:hidden">
                     {run.project_reading && (
-                      <div className="-mb-2 flex items-center justify-end gap-2 text-xs">
+                      <div className="flex items-center justify-end gap-2 px-2 pb-1 pt-2 text-xs">
                         <span className="text-ink-muted">Finished steps:</span>
                         <button
                           type="button"
