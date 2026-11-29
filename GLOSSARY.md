@@ -13,7 +13,7 @@ The chosen technology, the roles the project needs, and its rough size (for exam
 _Avoid_: Tech stack, plan, proposal
 
 **Focus Role**:
-The one role in the Technology Plan that a Run staffs: the most important one for the project. Other roles are listed but left unstaffed.
+The role in the Technology Plan that a Run staffs. The Tech Advisor recommends the most important one, and the user picks which role to staff. Other roles are listed but left unstaffed.
 _Avoid_: Open role, position, the hire
 
 **Run**:
@@ -49,7 +49,7 @@ _Avoid_: Generic resume, dummy candidate
 ## Matching
 
 **Strong Match**:
-A Bench Member who fits the Focus Role well enough to assign now.
+A Bench Member who fits the Focus Role well enough to assign now; the user decides whether to assign them or look at Candidates instead.
 
 **Close Match**:
 A Bench Member with a skill gap; the user decides whether to assign and train them or hire a Candidate instead.

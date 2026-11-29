@@ -268,6 +268,9 @@ export type Run = {
   technology_plan_review: TechnologyPlanReview | null;
   /** The Reviewer's failed check that sent the Technology Plan back, at most once. */
   technology_plan_send_back: TechnologyPlanReview | null;
+  /** Human Gate: the role the user chose to staff (the Focus Role); the Tech Advisor's
+   * recommendation stays in technology_plan.focus_role. */
+  chosen_role: string | null;
   bench_match: BenchMatch | null;
   /** Human Gate: what the user decided about a matched (Strong or Close) Bench Member. */
   bench_member_decision: BenchMemberDecision | null;
@@ -312,6 +315,7 @@ export type HumanGate = {
   kind:
     | "answer_follow_up"
     | "pick_technology_option"
+    | "choose_role"
     | "decide_bench_match"
     | "choose_candidate"
     | "interview";

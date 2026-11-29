@@ -371,7 +371,7 @@ async def revise_technology_plan(
 def describe_technology_plan(technology_plan: TechnologyPlan) -> str:
     return (
         f"Planned {len(technology_plan.roles)} roles, {technology_plan.duration}, "
-        f"{technology_plan.team_size} people; Focus Role: {technology_plan.focus_role}"
+        f"{technology_plan.team_size} people; recommended Focus Role: {technology_plan.focus_role}"
     )
 
 

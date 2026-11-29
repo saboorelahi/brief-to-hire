@@ -361,7 +361,8 @@ def _open_staffing(run: "Run", plan: TechnologyPlan) -> _Staffing:
 def build_kickoff_summary(run: "Run") -> KickoffSummary:
     """The Kickoff Summary: the Focus Role filled from the Bench or by a hire, or still open
     because the user ended the Run."""
-    reading, plan = run.project_reading, run.technology_plan
+    # The plan with the Focus Role the user chose to staff.
+    reading, plan = run.project_reading, run.technology_plan_for_chosen_role()
     assert reading is not None and plan is not None
     if run.focus_role_from_bench():
         staffing = _bench_staffing(run)

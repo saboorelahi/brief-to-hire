@@ -29,6 +29,7 @@ from api.agents.project_reader import (
 )
 from api.agents.reviewer import Review, review_interview_questions, review_technology_plan
 from api.agents.tech_advisor import (
+    TechnologyPlan,
     answer_question,
     build_technology_plan,
     check_technology,
@@ -73,6 +74,7 @@ PICK_TECHNOLOGY_OPTION = HumanGate(
     kind="pick_technology_option",
     prompt="Waiting for you: pick, edit or write a technology option, or ask the Tech Advisor",
 )
+CHOOSE_ROLE = HumanGate(kind="choose_role", prompt="Waiting for you: choose the role to staff")
 DECIDE_STRONG_MATCH = HumanGate(
     kind="decide_bench_match",
     prompt="Waiting for you: assign the Bench Member, or look at Candidates instead?",
@@ -175,12 +177,14 @@ def next_step(run: Run) -> NextStep | HumanGate | None:
                 failed_items=run.technology_plan_review.failed_items(),
             ),
         )
+    if run.chosen_role is None:
+        return CHOOSE_ROLE
     if run.bench_match is None:
         return NextStep(
             "match_bench",
             HandoffEvent(
                 to="Bench Matcher",
-                reason=f"to search the Bench for the Focus Role ({run.technology_plan.focus_role})",
+                reason=f"to search the Bench for the role you chose ({run.chosen_role})",
             ),
         )
     match = run.bench_match
@@ -394,11 +398,19 @@ async def revise_technology_plan_node(run: Run) -> dict[str, Any]:
     }
 
 
+def _technology_plan_for_chosen_role(run: Run) -> TechnologyPlan:
+    """The plan the staffing agents work on; the router only sends work to them once the
+    user has chosen the role."""
+    plan = run.technology_plan_for_chosen_role()
+    assert plan is not None
+    return plan
+
+
 async def match_bench_node(run: Run) -> dict[str, Any]:
-    assert run.technology_plan is not None
+    plan = _technology_plan_for_chosen_role(run)
     write = get_stream_writer()
     bench_match = await match_focus_role(
-        run.technology_plan,
+        plan,
         # The search tool's calls and results stream to the side panel as they happen.
         on_tool_step=lambda step: write(ToolStepEvent(agent="Bench Matcher", step=step)),
     )
@@ -407,10 +419,10 @@ async def match_bench_node(run: Run) -> dict[str, Any]:
 
 
 async def find_candidates_node(run: Run) -> dict[str, Any]:
-    assert run.technology_plan is not None
+    plan = _technology_plan_for_chosen_role(run)
     write = get_stream_writer()
     ranked = await rank_candidates(
-        run.technology_plan,
+        plan,
         on_tool_step=lambda step: write(ToolStepEvent(agent="Candidate Finder", step=step)),
     )
     write(StepEvent(agent="Candidate Finder", message=describe_ranking(ranked)))
@@ -418,10 +430,10 @@ async def find_candidates_node(run: Run) -> dict[str, Any]:
 
 
 async def write_interview_questions_node(run: Run) -> dict[str, Any]:
-    assert run.technology_plan is not None
+    plan = _technology_plan_for_chosen_role(run)
     chosen = run.ranked_candidate_to_interview()
     assert chosen is not None
-    questions = await write_interview_questions(run.technology_plan, chosen)
+    questions = await write_interview_questions(plan, chosen)
     get_stream_writer()(
         StepEvent(agent="Interviewer", message=describe_interview_questions(questions))
     )
@@ -429,10 +441,11 @@ async def write_interview_questions_node(run: Run) -> dict[str, Any]:
 
 
 async def review_interview_questions_node(run: Run) -> dict[str, Any]:
-    assert run.technology_plan is not None and run.interview_questions is not None
+    plan = _technology_plan_for_chosen_role(run)
+    assert run.interview_questions is not None
     chosen = run.ranked_candidate_to_interview()
     assert chosen is not None
-    review = await review_interview_questions(run.technology_plan, chosen, run.interview_questions)
+    review = await review_interview_questions(plan, chosen, run.interview_questions)
     get_stream_writer()(
         _checklist_event(
             "Interview questions checklist",
@@ -445,13 +458,14 @@ async def review_interview_questions_node(run: Run) -> dict[str, Any]:
 
 
 async def revise_interview_questions_node(run: Run) -> dict[str, Any]:
-    assert run.technology_plan is not None and run.interview_questions is not None
+    plan = _technology_plan_for_chosen_role(run)
+    assert run.interview_questions is not None
     assert run.interview_questions_review is not None
     chosen = run.ranked_candidate_to_interview()
     assert chosen is not None
     review = run.interview_questions_review
     questions = await revise_interview_questions(
-        run.technology_plan, chosen, run.interview_questions, review.concerns()
+        plan, chosen, run.interview_questions, review.concerns()
     )
     get_stream_writer()(
         StepEvent(

@@ -206,6 +206,7 @@ def run_until(stage: str, **overrides: object) -> Run:
         ("picked_option", option()),
         ("technology_plan", technology_plan()),
         ("technology_plan_review", technology_plan_review()),
+        ("chosen_role", "Backend developer"),
         ("bench_match", bench_match()),
         ("ranked_candidates", ranked()),
         ("candidate_to_interview", CANDIDATE_IDS[0]),

@@ -19,6 +19,7 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 import api.graph
 import api.spend
 from api.agents.reviewer import TechnologyPlanReview
+from api.agents.tech_advisor import TechnologyPlan
 from api.domain_types import TechnologyStatus
 from api.llm_call import LlmCallError, call_agent
 from api.run_state import Run
@@ -79,6 +80,8 @@ class FakeAgents:
 def _answer_gate(run: dict[str, Any], gate: str) -> None:
     if gate == "pick_technology_option":
         run["picked_option"] = run["technology_options"]["options"][0]
+    elif gate == "choose_role":
+        run["chosen_role"] = run["technology_plan"]["focus_role"]
     elif gate == "choose_candidate":
         run["candidate_to_interview"] = make.CANDIDATE_IDS[0]
     elif gate == "interview":
@@ -136,10 +139,10 @@ def test_a_failure_in_any_stage_is_recovered_by_retry(
 
 def test_progress_is_streamed_after_each_agent(monkeypatch: pytest.MonkeyPatch) -> None:
     FakeAgents(monkeypatch)
-    events = _stream(make.run_until("picked_option"))
+    events = _stream(make.run_until("chosen_role"))
     progress = [event["run"] for event in events if event["type"] == "progress"]
-    assert progress[0]["technology_plan"] is not None
-    assert progress[0]["technology_plan_review"] is None
+    assert progress[0]["bench_match"] is not None
+    assert progress[0]["ranked_candidates"] is None
     assert progress[-1]["ranked_candidates"] is not None
 
 
@@ -161,7 +164,40 @@ def test_a_failed_technology_plan_is_sent_back_once_and_checked_again(
     ]
     assert checklists[1]["concerns_carried"] is True
     assert agents.calls["revise_technology_plan"] == 1
-    assert agents.calls["match_focus_role"] == 1  # the Run moved on after the second check
+    # The Run moved on after the second check, to the user's choice of role.
+    assert events[-1]["human_gate"]["kind"] == "choose_role"
+
+
+def test_every_staffing_agent_works_on_the_role_the_user_chose(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    FakeAgents(monkeypatch)
+    staffed: list[tuple[str, str]] = []
+
+    def recording(name: str, output: Callable[[], object]) -> Callable[..., object]:
+        async def fake(technology_plan: TechnologyPlan, *_args: object, **_kw: object) -> object:
+            staffed.append((name, technology_plan.focus_planned_role().title))
+            return output()
+
+        return fake
+
+    for name, output in [
+        ("match_focus_role", make.bench_match),
+        ("rank_candidates", make.ranked),
+        ("write_interview_questions", make.questions),
+        ("review_interview_questions", make.questions_review),
+    ]:
+        monkeypatch.setattr(api.graph, name, recording(name, output))
+    run = make.run_until("chosen_role", chosen_role="Mobile developer")
+    run = Run.model_validate(_stream(run)[-1]["run"])  # Bench Matcher, then Candidate Finder
+    run = run.model_copy(update={"candidate_to_interview": make.CANDIDATE_IDS[0]})
+    _stream(run)  # Interviewer, then the Reviewer's check of the questions
+    assert staffed == [
+        ("match_focus_role", "Mobile developer"),
+        ("rank_candidates", "Mobile developer"),
+        ("write_interview_questions", "Mobile developer"),
+        ("review_interview_questions", "Mobile developer"),
+    ]
 
 
 # --- Spend cap ------------------------------------------------------------------------------

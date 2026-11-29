@@ -18,6 +18,16 @@ def test_hire_starts_one_month_from_today() -> None:
     assert summary.markdown.startswith("# Kickoff Summary")
 
 
+def test_the_summary_staffs_the_role_the_user_chose() -> None:
+    run = make.run_until(
+        "interview_scores", chosen_role="Mobile developer", interview_decision="hire"
+    )
+    summary = build_kickoff_summary(run)
+    assert summary.focus_role == "Mobile developer"
+    assert _focus_line(summary).startswith("- **Mobile developer** (Focus Role, 1 person)")
+    assert "- **Backend developer** (2 people): to be staffed" in summary.markdown
+
+
 def test_strong_match_is_filled_from_the_bench() -> None:
     summary = build_kickoff_summary(
         make.run_until(

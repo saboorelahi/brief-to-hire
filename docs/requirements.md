@@ -18,7 +18,7 @@ The first version keeps things deliberately small and complete, covering one ful
 
 **One project → one Focus Role → one hire (after one or more Interviews)**
 
-The Technology Plan lists every role the project needs, but a Run staffs only the Focus Role: the most important one, picked by the Tech Advisor. The other roles are listed as "to be staffed".
+The Technology Plan lists every role the project needs, but a Run staffs only the Focus Role: the Tech Advisor recommends the most important one, and the user picks which role to staff. The other roles are listed as "to be staffed".
 
 ## 3. At a glance
 
@@ -41,10 +41,11 @@ flowchart TD
     PR -->|"technology open"| TO["Tech Advisor<br/>suggests 2–3 options"]
     TO --> G1{{"Ask up to 3 questions,<br/>then pick, edit or write an option"}}
     G1 --> TP
-    PR -->|"technology chosen"| TP["Tech Advisor<br/>checks the technology, proposes roles,<br/>size and the Focus Role"]
+    PR -->|"technology chosen"| TP["Tech Advisor<br/>checks the technology, proposes roles<br/>and size, and recommends the Focus Role"]
     TP --> R1["Reviewer<br/>checks the Technology Plan"]
     R1 -.->|"sent back"| TP
-    R1 --> BM["Bench Matcher<br/>searches the Bench"]
+    R1 --> GR{{"Pick the role to staff<br/>(the Focus Role)"}}
+    GR --> BM["Bench Matcher<br/>searches the Bench"]
     BM -->|"Strong or Close Match"| G2{{"Assign (and train, for a Close Match),<br/>or look at Candidates instead?"}}
     G2 -->|"assign"| KS
     G2 -->|"look at Candidates"| CF
@@ -77,9 +78,10 @@ flowchart TD
 ### 5.3 Plan the team
 
 - **Technology open:** the Tech Advisor recommends 2–3 options, explains why in plain words, and lists the trade-offs. The user can ask up to 3 questions, then picks an option, edits one, or writes their own. The Tech Advisor checks an edited or user-written option the way it checks a client's chosen technology, pointing out risks, before it builds the Technology Plan.
-- **Changing the technology:** until the Bench Matcher runs, the user can go back and change the technology. The app warns that the Technology Plan will be rebuilt, clears the plan and the Reviewer's check, and returns to the options. Once the Bench Matcher has run, changing the technology means starting a new Run.
+- **Changing the technology:** until the Bench Matcher runs, the user can go back and change the technology. The app warns that the Technology Plan will be rebuilt, clears the plan, the Reviewer's check and the chosen role, and returns to the options. Once the Bench Matcher has run, changing the technology means starting a new Run.
 - **Technology chosen:** the Tech Advisor checks that the choice makes sense and points out risks.
-- The Tech Advisor lists the roles needed, gives a rough size (such as "about 3 months, 4 people"), and picks the **Focus Role** with a one-line reason. The user can't change the Focus Role in this version.
+- The Tech Advisor lists the roles needed, gives a rough size (such as "about 3 months, 4 people"), and recommends the **Focus Role** with a one-line reason.
+- After the Reviewer's check, the user picks the role to staff (a Human Gate), with the Tech Advisor's recommendation marked. The Bench Matcher, Candidate Finder, Interviewer and Kickoff Summary all work on the picked role.
 - The Reviewer checks the Technology Plan against a checklist: every need in the Brief is covered by a role, the timeline and team size are plausible, and the technology fits the platform. The side panel shows each item as ✓ or ✗, even when everything passes. If something fails, the Reviewer sends the plan back to the Tech Advisor **once**. Concerns that remain after the second version are shown and carried into the Kickoff Summary.
 
 ### 5.4 Staff from the Bench first
@@ -128,7 +130,7 @@ flowchart TD
 | Agent | Its job | Tools |
 |---|---|---|
 | **Project Reader** | Reads the Brief, lists needs and skills, decides whether the technology is chosen or open, and asks at most one follow-up question. | |
-| **Tech Advisor** | Suggests or checks the technology, answers the user's questions, proposes the roles, rough size and Focus Role, and fixes the plan when it is sent back. | |
+| **Tech Advisor** | Suggests or checks the technology, answers the user's questions, proposes the roles and rough size, recommends the Focus Role, and fixes the plan when it is sent back. | |
 | **Reviewer** | Checks the Technology Plan and the interview questions against checklists, and sends either back once if something fails. | |
 | **Bench Matcher** | Searches the Bench for the Focus Role and returns a Strong, Close or No Match. | `search_bench` |
 | **Candidate Finder** | Searches and ranks Candidates, and writes a Placeholder Candidate when none fit. | `search_candidates` |
@@ -159,7 +161,7 @@ All agents start on the Haiku model. Each agent reads its model name from an env
 | Agents that plan, call tools and act on the results | The Tech Advisor plans. The Bench Matcher and Candidate Finder call search tools and act on the results. |
 | Distinct roles that hand work to each other | Six agents with one job each: Project Reader → Tech Advisor → Reviewer → Bench Matcher → Candidate Finder → Interviewer → Reviewer. |
 | Agents that check each other | The Reviewer checks the plan and the interview questions and can send each back. Its checklist is always visible. |
-| Agents decide the flow | The Project Reader picks the technology path. The Bench Matcher's result picks the Bench or hiring path. The Reviewer decides pass or send-back. The Candidate Finder decides whether a Placeholder Candidate is needed. |
+| Agents decide the flow | The Project Reader picks the technology path. The Bench Matcher's result, with the user's decision on a match, picks the Bench or hiring path. The Reviewer decides pass or send-back. The Candidate Finder decides whether a Placeholder Candidate is needed. |
 | Each agent's steps shown in the app | The side panel streams every step and handoff with its reason. |
 | Works end to end | Every path ends in a Kickoff Summary. |
 
@@ -188,7 +190,6 @@ All agents start on the Haiku model. Each agent reads its model name from an env
 ## 10. Later, if time allows
 
 - Multiple roles and hires per project.
-- Letting the user change the Focus Role.
 - Interview difficulty levels.
 - Side-by-side Candidate comparison.
 - Uploading real resumes.

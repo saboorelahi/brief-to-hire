@@ -114,10 +114,15 @@ export default function App() {
     const run = state.run && withTechnologyCleared(state.run);
     if (!run) return;
     const message =
-      "Change the technology? The Technology Plan and the Reviewer's check will be cleared, and the Technology Plan rebuilt for the new choice.";
+      "Change the technology? The Technology Plan, the Reviewer's check and your choice of role will be cleared, and the Technology Plan rebuilt for the new choice.";
     if (!window.confirm(message)) return;
     abortRef.current?.abort();
     continueRun(run);
+  }
+
+  /** Human Gate: the role of the Technology Plan to staff (the Focus Role). */
+  function chooseRole(title: string) {
+    if (state.run) continueRun({ ...state.run, chosen_role: title });
   }
 
   /** Bench Member Human Gate: assign the Strong or Close Match, or look at Candidates instead. */
@@ -237,13 +242,16 @@ export default function App() {
                     plan={run.technology_plan}
                     review={run.technology_plan_review}
                     sendBack={run.technology_plan_send_back}
+                    chosenRole={run.chosen_role}
+                    canChooseRole={status === "stopped" && humanGate?.kind === "choose_role"}
+                    onChooseRole={chooseRole}
                   />
                 )}
 
-                {run.bench_match && run.technology_plan && (
+                {run.bench_match && run.chosen_role && (
                   <BenchMatchView
                     benchMatch={run.bench_match}
-                    focusRole={run.technology_plan.focus_role}
+                    focusRole={run.chosen_role}
                     decision={run.bench_member_decision}
                     canDecide={status === "stopped" && humanGate?.kind === "decide_bench_match"}
                     onDecide={decideBenchMember}

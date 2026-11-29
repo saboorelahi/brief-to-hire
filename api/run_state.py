@@ -76,6 +76,9 @@ class Run(BaseModel):
     # The Reviewer's failed check that sent the Technology Plan back to the Tech Advisor. Set
     # at most once: a second failed check doesn't send it back again (§5.3).
     technology_plan_send_back: TechnologyPlanReview | None = None
+    # Human Gate: the role of the Technology Plan the user chose to staff (the Focus Role). The
+    # Tech Advisor's recommendation stays in technology_plan.focus_role.
+    chosen_role: str | None = None
     bench_match: BenchMatch | None = None
     bench_member_decision: BenchMemberDecision | None = None
     ranked_candidates: list[RankedCandidate] | None = None
@@ -111,6 +114,18 @@ class Run(BaseModel):
             f"{self.brief.text}\n\nThe Project Reader asked: {follow_up.question}\n"
             f"The user answered: {follow_up.answer}"
         )
+
+    def technology_plan_for_chosen_role(self) -> TechnologyPlan | None:
+        """The Technology Plan with the Focus Role the user chose: what the Bench Matcher,
+        Candidate Finder, Interviewer, Reviewer and Kickoff Summary staff. None until a role
+        is chosen."""
+        plan = self.technology_plan
+        if plan is None or self.chosen_role is None:
+            return None
+        if self.chosen_role == plan.focus_role:
+            return plan
+        reason = "The user chose to staff this role instead of the recommended Focus Role."
+        return plan.model_copy(update={"focus_role": self.chosen_role, "focus_role_reason": reason})
 
     def unanswered_technology_question(self) -> TechnologyQuestion | None:
         last = self.technology_questions[-1] if self.technology_questions else None
@@ -189,6 +204,23 @@ class Run(BaseModel):
             self.technology_plan is None or self.technology_choice() is None
         ):
             raise ValueError("the Bench is searched for a Technology Plan and its technology")
+        if self.bench_match is not None and self.chosen_role is None:
+            raise ValueError("the Bench is searched for the role the user chose")
+        return self
+
+    @model_validator(mode="after")
+    def chosen_role_is_a_planned_role(self) -> Self:
+        if self.chosen_role is None:
+            return self
+        review = self.technology_plan_review
+        check_settled = review is not None and (
+            not review.failed_items() or self.technology_plan_send_back is not None
+        )
+        if self.technology_plan is None or not check_settled:
+            raise ValueError("a role is chosen from a checked Technology Plan")
+        titles = [role.title for role in self.technology_plan.roles]
+        if self.chosen_role not in titles:
+            raise ValueError(f"chosen_role must be one of the Technology Plan's roles: {titles}")
         return self
 
     @model_validator(mode="after")

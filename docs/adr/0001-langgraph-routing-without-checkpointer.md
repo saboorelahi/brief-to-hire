@@ -1,6 +1,6 @@
 # LangGraph for routing only, with no checkpointer; the browser holds the Run state
 
-A Run stops at several Human Gates (picking a technology, a Close Match decision, entering interview scores). LangGraph normally handles these pauses with `interrupt()`, but that needs a checkpointer that keeps graph state between requests. On Vercel's serverless functions, memory doesn't last between requests. The alternative was a hosted database such as Neon or Supabase, which adds a service, a secret and a point of failure during judging.
+A Run stops at several Human Gates (picking a technology, picking the role to staff, a Bench Member decision, entering interview scores). LangGraph normally handles these pauses with `interrupt()`, but that needs a checkpointer that keeps graph state between requests. On Vercel's serverless functions, memory doesn't last between requests. The alternative was a hosted database such as Neon or Supabase, which adds a service, a secret and a point of failure during judging.
 
 We decided to use LangGraph only to route between agents. Each request sends the full Run state from the browser. A router node starts at the right step, the graph runs until the next Human Gate, and then it ends. Pydantic AI handles everything inside each agent, and every LLM call goes through it.
 

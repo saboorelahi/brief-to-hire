@@ -10,6 +10,7 @@ from api.graph import (
     ANSWER_FOLLOW_UP,
     CHOOSE_ANOTHER_CANDIDATE,
     CHOOSE_CANDIDATE,
+    CHOOSE_ROLE,
     DECIDE_CLOSE_MATCH,
     DECIDE_STRONG_MATCH,
     INTERVIEW,
@@ -143,7 +144,7 @@ def test_a_technology_plan_is_never_sent_back_twice() -> None:
         technology_plan_review=make.technology_plan_review(False),
         technology_plan_send_back=make.technology_plan_review(False),
     )
-    _goes_to(run, "match_bench")
+    assert next_step(run) == CHOOSE_ROLE  # the Run moves on, to the user's choice of role
 
 
 def test_failed_questions_are_sent_back_once_then_not_again() -> None:
@@ -165,9 +166,24 @@ def test_failed_questions_are_sent_back_once_then_not_again() -> None:
 # --- The Bench ------------------------------------------------------------------------------
 
 
-def test_a_passed_technology_plan_goes_to_the_bench_matcher() -> None:
-    step = _goes_to(make.run_until("technology_plan_review"), "match_bench")
-    assert "Backend developer" in _handoff(step).reason
+def test_a_passed_technology_plan_waits_for_the_user_to_choose_the_role() -> None:
+    assert next_step(make.run_until("technology_plan_review")) == CHOOSE_ROLE
+
+
+def test_the_chosen_role_goes_to_the_bench_matcher() -> None:
+    step = _goes_to(make.run_until("chosen_role"), "match_bench")
+    assert "the role you chose (Backend developer)" in _handoff(step).reason
+
+
+def test_the_plan_for_role_carries_the_chosen_role() -> None:
+    run = make.run_until("chosen_role", chosen_role="Mobile developer")
+    plan_for_role = run.technology_plan_for_chosen_role()
+    assert plan_for_role is not None
+    assert plan_for_role.focus_role == "Mobile developer"
+    assert plan_for_role.focus_planned_role().skills == ["React Native"]
+    # The Tech Advisor's recommendation is kept; its reason doesn't carry over to the chosen role.
+    assert run.technology_plan is not None and run.technology_plan.focus_role == "Backend developer"
+    assert plan_for_role.focus_role_reason.startswith("The user chose to staff this role")
 
 
 def test_a_strong_match_waits_for_the_user() -> None:

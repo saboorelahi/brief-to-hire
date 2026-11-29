@@ -73,6 +73,7 @@ class HumanGate(BaseModel):
     kind: Literal[
         "answer_follow_up",
         "pick_technology_option",
+        "choose_role",
         "decide_bench_match",
         "choose_candidate",
         "interview",

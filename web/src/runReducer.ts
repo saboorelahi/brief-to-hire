@@ -59,6 +59,7 @@ export function newRun(brief: Brief): Run {
     technology_plan: null,
     technology_plan_review: null,
     technology_plan_send_back: null,
+    chosen_role: null,
     bench_match: null,
     bench_member_decision: null,
     ranked_candidates: null,
@@ -95,6 +96,7 @@ export function withTechnologyCleared(run: Run): Run | null {
     technology_plan: null,
     technology_plan_review: null,
     technology_plan_send_back: null,
+    chosen_role: null,
   };
 }
 

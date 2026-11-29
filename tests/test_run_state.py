@@ -32,6 +32,18 @@ from tests import builders as make
             {"bench_member_decision": "look_at_candidates"},
             "only for a Strong or Close",
         ),
+        ("chosen_role", {"chosen_role": "Designer"}, "one of the Technology Plan's roles"),
+        (
+            "technology_plan",
+            {"chosen_role": "Backend developer"},
+            "chosen from a checked Technology Plan",
+        ),
+        ("bench_match", {"chosen_role": None}, "the role the user chose"),
+        (
+            "chosen_role",
+            {"technology_plan_review": make.technology_plan_review(True, False)},
+            "chosen from a checked Technology Plan",
+        ),
         (
             "technology_options",
             {"technology_questions": [{"question": "Q?", "answer": "A."}] * 4},
