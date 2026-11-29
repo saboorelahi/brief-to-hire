@@ -118,7 +118,7 @@ def next_step(run: Run) -> NextStep | HumanGate | None:
                 "check_technology",
                 HandoffEvent(
                     to="Tech Advisor",
-                    reason=f"because the client chose {chosen}, to check that choice",
+                    reason=f"because the Brief names {chosen}, to check that choice",
                 ),
             )
         technology_name = run.technology_check.technology
@@ -128,7 +128,7 @@ def next_step(run: Run) -> NextStep | HumanGate | None:
                 "suggest_options",
                 HandoffEvent(
                     to="Tech Advisor",
-                    reason="because the client left the technology open, to suggest options",
+                    reason="because the Brief leaves the technology open, to suggest options",
                 ),
             )
         if run.unanswered_technology_question() is not None:

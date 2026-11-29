@@ -20,6 +20,7 @@ export function FollowUpView({ followUp, canAnswer, onAnswer }: Props) {
 
   return (
     <StageCard
+      id="stage-follow-up"
       title="One question about the Brief"
       subtitle="The Brief is too short to plan from, so the Project Reader asks one question. It won't ask again."
       badge={!answered ? <Badge tone="gate">Human Gate</Badge> : undefined}

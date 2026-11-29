@@ -2,6 +2,8 @@ import {
   ArrowRight,
   Check,
   CircleCheck,
+  Code2,
+  Compass,
   FileDown,
   FileText,
   Hand,
@@ -209,10 +211,10 @@ const WORKFLOW_STAGES: StageWalkthrough[] = [
     id: "brief",
     stepNumber: 1,
     label: "Share the Brief",
-    title: "Turn a plain project description into clear needs",
+    title: "Start from product details or technical details only",
     hasDecision: true,
     summary:
-      "Paste a client's project Brief or pick a ready-made example. The app organizes what needs to be built, lists the skills required, and notes whether the client already has a preferred technology.",
+      "Paste a product Brief, drop in technical details or a role posting with no product context, or pick a sample Brief. The app maps the needs and skills, and detects whether technology is already chosen or still open.",
     humanRole:
       "If the Brief is too short to plan from, the app pauses and asks you one quick follow-up question before moving forward.",
     previewLabel: "Project breakdown",
@@ -329,7 +331,9 @@ function StagePreview({ kind }: { kind: StageWalkthrough["previewKind"] }) {
           </div>
           <div className="flex items-center gap-2 rounded-lg bg-paper px-3 py-2 text-ink-secondary">
             <CircleCheck className="size-3.5 shrink-0 text-emerald" aria-hidden />
-            <span>Ready to suggest clear technology options</span>
+            <span>
+              Suggests technology options when open, or checks chosen technology directly
+            </span>
           </div>
         </div>
       );
@@ -466,8 +470,13 @@ export function LandingPage({
   const [selectedPath, setSelectedPath] = useState<PathKey>("open");
   const [activeStageIndex, setActiveStageIndex] = useState(0);
 
-  const openSample = samples.find((item) => item.technology === "open") ?? null;
-  const chosenSample = samples.find((item) => item.technology === "chosen") ?? null;
+  // The hero preview shows the two product-details samples: the hiring and the Bench path.
+  const openSample =
+    samples.find((item) => item.brief_kind === "product" && item.staffing_path === "hiring") ??
+    null;
+  const chosenSample =
+    samples.find((item) => item.brief_kind === "product" && item.staffing_path === "bench") ??
+    null;
   const activeSample = selectedPath === "open" ? openSample : chosenSample;
   const preview = PATH_PREVIEWS[selectedPath];
   const activeStage = WORKFLOW_STAGES[activeStageIndex];
@@ -477,16 +486,45 @@ export function LandingPage({
       {/* Band 1: Mineral Canvas — Hero + Interactive Two-Path Preview */}
       <section className="border-b border-hairline bg-canvas">
         <div className="mx-auto grid max-w-[1280px] items-start gap-8 px-4 py-10 sm:px-6 sm:py-12 lg:grid-cols-[minmax(0,1.02fr)_minmax(0,0.98fr)] lg:gap-12 lg:py-14">
-          <div className="space-y-6 lg:pt-4">
+          <div className="space-y-6 lg:pt-2">
             <h1 className="max-w-[18ch] text-3xl font-semibold leading-[1.12] tracking-[-0.03em] text-balance text-ink sm:text-4xl lg:text-[2.65rem]">
-              Turn a client Brief into a clear plan and the right hire.
+              Turn a Brief into a Technology Plan and a staffed role.
             </h1>
 
             <p className="max-w-[54ch] text-base leading-relaxed text-ink-secondary">
-              Paste a client project description and walk through every step — from agreeing on the
-              Technology Plan to checking your internal Bench first, interviewing outside Candidates
-              fairly, and downloading a one-page Kickoff Summary.
+              Use Brief-to-Hire two ways: start from product details, or paste technical and role
+              details only. Walk through every step from agreeing on the Technology Plan to checking
+              your internal Bench first, interviewing Candidates fairly, and downloading a one-page
+              Kickoff Summary.
             </p>
+
+            <div className="space-y-2.5">
+              <p className="text-xs font-semibold uppercase tracking-[0.04em] text-ink-muted">
+                Two ways to start
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl bg-paper p-3.5 ring-1 ring-hairline/85">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                    <Compass className="size-4 shrink-0 text-petrol" aria-hidden />
+                    <span>Start from product details</span>
+                  </div>
+                  <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+                    Describe what needs to be built — even with no technology decided — to get
+                    technology options, team roles, and staffing.
+                  </p>
+                </div>
+                <div className="rounded-xl bg-paper p-3.5 ring-1 ring-hairline/85">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                    <Code2 className="size-4 shrink-0 text-petrol" aria-hidden />
+                    <span>Start from technical details only</span>
+                  </div>
+                  <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
+                    Paste a technical role posting or skill list with no product story to check the
+                    technology, search your Bench, and prepare Interviews.
+                  </p>
+                </div>
+              </div>
+            </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Button variant="primary" size="lg" onClick={onStartBlank}>
@@ -761,8 +799,8 @@ export function LandingPage({
               Walk through a complete Run in minutes.
             </h2>
             <p className="text-sm leading-relaxed text-paper/80">
-              Start with your own made-up project Brief or pick one of the built-in examples on the
-              next screen.
+              Start with your own made-up product Brief, paste technical details only, or pick one
+              of the sample Briefs on the next screen.
             </p>
           </div>
           <button

@@ -8,7 +8,7 @@ from pydantic_ai import Agent
 
 from api.domain_types import TechnologyStatus
 from api.llm_call import call_agent
-from api.prompt_blocks import brief_block, user_text_block
+from api.prompt_blocks import TECHNICAL_ONLY_BRIEF, brief_block, user_text_block
 
 MODEL_ENV_VAR = "PROJECT_READER_MODEL"
 
@@ -89,6 +89,10 @@ Read the client's Brief and report:
 The technology counts as chosen only when the Brief names specific languages, frameworks
 or platforms the client has decided on. Naming a kind of product ("a mobile app",
 "a website") is not a technology choice.
+
+For a Brief with only technical details, the summary says which role is wanted, the needs
+are the work and skill areas those details call for (for example "REST APIs in Django",
+"Deployment on AWS with Docker"), and the technology is chosen when it names technologies.
 """
 
 
@@ -111,7 +115,9 @@ async def read_brief(brief_text: str) -> ProjectReading | FollowUp:
     result = await call_agent(
         project_reader,
         brief_block(brief_text),
-        task_instructions=_READ_BRIEF_INSTRUCTIONS + "\n" + _FOLLOW_UP_INSTRUCTIONS,
+        task_instructions="\n".join(
+            [TECHNICAL_ONLY_BRIEF, _READ_BRIEF_INSTRUCTIONS, _FOLLOW_UP_INSTRUCTIONS]
+        ),
         output_type=BriefReading,
         model_env_var=MODEL_ENV_VAR,
         retries=2,  # room to fix giving both or neither
@@ -135,7 +141,9 @@ async def read_brief_with_answer(brief_text: str, follow_up: FollowUp) -> Projec
     return await call_agent(
         project_reader,
         prompt,
-        task_instructions=_READ_BRIEF_INSTRUCTIONS + "\n" + _WITH_ANSWER_INSTRUCTIONS,
+        task_instructions="\n".join(
+            [TECHNICAL_ONLY_BRIEF, _READ_BRIEF_INSTRUCTIONS, _WITH_ANSWER_INSTRUCTIONS]
+        ),
         output_type=ProjectReading,
         model_env_var=MODEL_ENV_VAR,
     )

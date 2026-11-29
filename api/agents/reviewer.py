@@ -15,7 +15,7 @@ from api.agents.tech_advisor import (
     technology_choice_block,
 )
 from api.llm_call import call_agent
-from api.prompt_blocks import brief_block, data_block
+from api.prompt_blocks import TECHNICAL_ONLY_BRIEF, brief_block, data_block
 
 MODEL_ENV_VAR = "REVIEWER_MODEL"
 # Most words in a checklist note. The note is shown in the side panel, the send-back and the
@@ -135,6 +135,10 @@ _TECHNOLOGY_PLAN_INSTRUCTIONS = """\
 Check the Technology Plan against each checklist item. The plan builds on the given
 technology; adding pieces it needs (for example a web front end or an email service) is fine
 when they cover a gap the Tech Advisor's check pointed out.
+
+For a Brief with only technical details, the plan staffs the role it describes: judge
+coverage against the needs found in those details and the size against staffing that role.
+Don't fail an item because the product isn't described.
 """
 
 
@@ -156,7 +160,7 @@ async def review_technology_plan(
     check = await call_agent(
         reviewer,
         prompt,
-        task_instructions=_TECHNOLOGY_PLAN_INSTRUCTIONS,
+        task_instructions=TECHNICAL_ONLY_BRIEF + "\n" + _TECHNOLOGY_PLAN_INSTRUCTIONS,
         output_type=TechnologyPlanCheck,
         model_env_var=MODEL_ENV_VAR,
         retries=2,  # room to shorten a long note

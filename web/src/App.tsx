@@ -33,7 +33,14 @@ import { MobileActivityBar, SidePanel, currentWorkingAgent } from "./components/
 import { TechnologyCheckView } from "./components/TechnologyCheckView";
 import { TechnologyOptionsView } from "./components/TechnologyOptionsView";
 import { TechnologyPlanView } from "./components/TechnologyPlanView";
-import { BrandMark, Button, StageCard, scrollToElement } from "./components/ui";
+import {
+  BrandMark,
+  Button,
+  StageCard,
+  StageRequestProvider,
+  scrollToElement,
+  type StageRequest,
+} from "./components/ui";
 import {
   canChangeTechnology,
   candidatesNotInterviewed,
@@ -64,6 +71,8 @@ export default function App() {
   const [loadingSamples, setLoadingSamples] = useState(true);
   const [samplesError, setSamplesError] = useState<string | null>(null);
   const [pendingDialog, setPendingDialog] = useState<PendingDialog>(null);
+  // The latest request to open or close finished stages (stepper, Expand all, Collapse all).
+  const [stageRequest, setStageRequest] = useState<StageRequest | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const errorRef = useRef<HTMLDivElement | null>(null);
   /** True while the Brief editor holds text the user typed (not an untouched sample). */
@@ -153,6 +162,7 @@ export default function App() {
 
   function startRun(briefText: string) {
     const run = newRun({ text: briefText });
+    setStageRequest(null);
     setView("workspace");
     dispatch({ type: "started", run });
     window.scrollTo({ top: 0, behavior: "auto" });
@@ -283,6 +293,18 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "auto" });
   }
 
+  /** Stepper: open the step's finished stages, then scroll to the first one on the page. */
+  function openStep(stageIds: string[]) {
+    setStageRequest({ open: true, stageIds });
+    // Wait for the opened stages to render, so the scroll lands on their final position.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const first = stageIds.map((id) => document.getElementById(id)).find(Boolean) ?? null;
+        scrollToElement(first);
+      }),
+    );
+  }
+
   const { status, run, humanGate, sidePanel, error } = state;
   const chosenCandidate =
     run?.ranked_candidates?.find((entry) => entry.candidate.id === run.candidate_to_interview) ??
@@ -312,7 +334,7 @@ export default function App() {
                   Brief-to-Hire
                 </span>
                 <span className="hidden truncate text-xs text-ink-muted sm:block">
-                  From a client Brief to a Technology Plan, a staffed Focus Role, and a Kickoff
+                  From a Brief to a Technology Plan, a staffed Focus Role, and a Kickoff
                   Summary.
                 </span>
               </div>
@@ -389,7 +411,9 @@ export default function App() {
           </div>
         </header>
 
-        {!showLanding && <RunStepper run={run} status={status} humanGate={humanGate} />}
+        {!showLanding && (
+          <RunStepper run={run} status={status} humanGate={humanGate} onOpenStep={openStep} />
+        )}
       </div>
 
       {showLanding ? (
@@ -438,118 +462,144 @@ export default function App() {
               />
             ) : (
               <>
-                <div className="space-y-5 print:hidden">
-                  <StageCard
-                    id="stage-brief"
-                    title="The Brief"
-                    state="completed"
-                    receipt={briefExcerpt(run.brief.text)}
-                  >
-                    <p className="max-w-[68ch] whitespace-pre-wrap text-sm leading-relaxed text-ink-secondary">
-                      {run.brief.text}
-                    </p>
-                  </StageCard>
+                <StageRequestProvider value={stageRequest}>
+                  <div className="space-y-5 print:hidden">
+                    {run.project_reading && (
+                      <div className="-mb-2 flex items-center justify-end gap-2 text-xs">
+                        <span className="text-ink-muted">Finished steps:</span>
+                        <button
+                          type="button"
+                          onClick={() => setStageRequest({ open: true, stageIds: "all" })}
+                        aria-label="Expand all finished steps"
+                          className="rounded-md px-1.5 py-1 font-medium text-petrol transition-colors hover:bg-rail hover:text-petrol-hover"
+                        >
+                          Expand all
+                        </button>
+                        <span className="text-ink-muted" aria-hidden>
+                          ·
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setStageRequest({ open: false, stageIds: "all" })}
+                        aria-label="Collapse all finished steps"
+                          className="rounded-md px-1.5 py-1 font-medium text-petrol transition-colors hover:bg-rail hover:text-petrol-hover"
+                        >
+                          Collapse all
+                        </button>
+                      </div>
+                    )}
+                    <StageCard
+                      id="stage-brief"
+                      title="The Brief"
+                      state="completed"
+                      receipt={briefExcerpt(run.brief.text)}
+                    >
+                      <p className="max-w-[68ch] whitespace-pre-wrap text-sm leading-relaxed text-ink-secondary">
+                        {run.brief.text}
+                      </p>
+                    </StageCard>
 
-                  {run.follow_up && (
-                    <FollowUpView
-                      followUp={run.follow_up}
-                      canAnswer={status === "stopped" && humanGate?.kind === "answer_follow_up"}
-                      onAnswer={answerFollowUp}
-                    />
-                  )}
+                    {run.follow_up && (
+                      <FollowUpView
+                        followUp={run.follow_up}
+                        canAnswer={status === "stopped" && humanGate?.kind === "answer_follow_up"}
+                        onAnswer={answerFollowUp}
+                      />
+                    )}
 
-                  {run.project_reading && (
-                    <ProjectReadingView
-                      reading={run.project_reading}
-                      completed={
-                        run.technology_options !== null ||
-                        run.technology_check !== null ||
-                        run.technology_plan !== null
-                      }
-                    />
-                  )}
+                    {run.project_reading && (
+                      <ProjectReadingView
+                        reading={run.project_reading}
+                        completed={
+                          run.technology_options !== null ||
+                          run.technology_check !== null ||
+                          run.technology_plan !== null
+                        }
+                      />
+                    )}
 
-                  {run.technology_options && (
-                    <TechnologyOptionsView
-                      options={run.technology_options}
-                      picked={run.picked_option}
-                      ownOption={run.own_option}
-                      questions={run.technology_questions}
-                      canChoose={
-                        status === "stopped" && humanGate?.kind === "pick_technology_option"
-                      }
-                      onPick={pickOption}
-                      onUseOwn={useOwnOption}
-                      onAsk={askTechnologyQuestion}
-                      canChangeTechnology={canChangeTech}
-                      technologyLocked={run.bench_match !== null}
-                      onChangeTechnology={requestChangeTechnology}
-                      completed={run.technology_plan !== null}
-                    />
-                  )}
+                    {run.technology_options && (
+                      <TechnologyOptionsView
+                        options={run.technology_options}
+                        picked={run.picked_option}
+                        ownOption={run.own_option}
+                        questions={run.technology_questions}
+                        canChoose={
+                          status === "stopped" && humanGate?.kind === "pick_technology_option"
+                        }
+                        onPick={pickOption}
+                        onUseOwn={useOwnOption}
+                        onAsk={askTechnologyQuestion}
+                        canChangeTechnology={canChangeTech}
+                        technologyLocked={run.bench_match !== null}
+                        onChangeTechnology={requestChangeTechnology}
+                        completed={run.technology_plan !== null}
+                      />
+                    )}
 
-                  {run.technology_check && (
-                    <TechnologyCheckView
-                      check={run.technology_check}
-                      completed={run.chosen_role !== null}
-                    />
-                  )}
+                    {run.technology_check && (
+                      <TechnologyCheckView
+                        check={run.technology_check}
+                        completed={run.chosen_role !== null}
+                      />
+                    )}
 
-                  {run.technology_plan && (
-                    <TechnologyPlanView
-                      plan={run.technology_plan}
-                      review={run.technology_plan_review}
-                      sendBack={run.technology_plan_send_back}
-                      chosenRole={run.chosen_role}
-                      canChooseRole={status === "stopped" && humanGate?.kind === "choose_role"}
-                      onChooseRole={chooseRole}
-                      canChangeTechnology={canChangeTech}
-                      onChangeTechnology={requestChangeTechnology}
-                    />
-                  )}
+                    {run.technology_plan && (
+                      <TechnologyPlanView
+                        plan={run.technology_plan}
+                        review={run.technology_plan_review}
+                        sendBack={run.technology_plan_send_back}
+                        chosenRole={run.chosen_role}
+                        canChooseRole={status === "stopped" && humanGate?.kind === "choose_role"}
+                        onChooseRole={chooseRole}
+                        canChangeTechnology={canChangeTech}
+                        onChangeTechnology={requestChangeTechnology}
+                      />
+                    )}
 
-                  {run.bench_match && run.chosen_role && (
-                    <BenchMatchView
-                      benchMatch={run.bench_match}
-                      focusRole={run.chosen_role}
-                      decision={run.bench_member_decision}
-                      canDecide={status === "stopped" && humanGate?.kind === "decide_bench_match"}
-                      onDecide={decideBenchMember}
-                      completed={
-                        run.bench_member_decision !== null ||
-                        (run.bench_match.match_type === "no_match" &&
-                          run.ranked_candidates !== null)
-                      }
-                    />
-                  )}
+                    {run.bench_match && run.chosen_role && (
+                      <BenchMatchView
+                        benchMatch={run.bench_match}
+                        focusRole={run.chosen_role}
+                        decision={run.bench_member_decision}
+                        canDecide={status === "stopped" && humanGate?.kind === "decide_bench_match"}
+                        onDecide={decideBenchMember}
+                        completed={
+                          run.bench_member_decision !== null ||
+                          (run.bench_match.match_type === "no_match" &&
+                            run.ranked_candidates !== null)
+                        }
+                      />
+                    )}
 
-                  {run.ranked_candidates && (
-                    <CandidateRankingView
-                      ranked={run.ranked_candidates}
-                      earlierInterviews={run.earlier_interviews}
-                      chosenId={run.candidate_to_interview}
-                      canChoose={status === "stopped" && humanGate?.kind === "choose_candidate"}
-                      onChoose={chooseCandidate}
-                    />
-                  )}
+                    {run.ranked_candidates && (
+                      <CandidateRankingView
+                        ranked={run.ranked_candidates}
+                        earlierInterviews={run.earlier_interviews}
+                        chosenId={run.candidate_to_interview}
+                        canChoose={status === "stopped" && humanGate?.kind === "choose_candidate"}
+                        onChoose={chooseCandidate}
+                      />
+                    )}
 
-                  {chosenCandidate && run.interview_questions && (
-                    <InterviewView
-                      chosen={chosenCandidate}
-                      questions={run.interview_questions}
-                      review={run.interview_questions_review}
-                      sendBack={run.interview_questions_send_back}
-                      scores={run.interview_scores}
-                      canScore={status === "stopped" && humanGate?.kind === "interview"}
-                      onScore={scoreAnswer}
-                      decision={run.interview_decision}
-                      onHire={hire}
-                      canInterviewAnother={anyoneLeftToInterview}
-                      onInterviewAnother={interviewAnother}
-                      onEndRun={endRun}
-                    />
-                  )}
-                </div>
+                    {chosenCandidate && run.interview_questions && (
+                      <InterviewView
+                        chosen={chosenCandidate}
+                        questions={run.interview_questions}
+                        review={run.interview_questions_review}
+                        sendBack={run.interview_questions_send_back}
+                        scores={run.interview_scores}
+                        canScore={status === "stopped" && humanGate?.kind === "interview"}
+                        onScore={scoreAnswer}
+                        decision={run.interview_decision}
+                        onHire={hire}
+                        canInterviewAnother={anyoneLeftToInterview}
+                        onInterviewAnother={interviewAnother}
+                        onEndRun={endRun}
+                      />
+                    )}
+                  </div>
+                </StageRequestProvider>
 
                 {workingAgent && (
                   <div

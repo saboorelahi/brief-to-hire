@@ -147,7 +147,7 @@ const DECISION_COPY: Record<
 > = {
   strong_match: {
     question: (name) =>
-      `Assign ${name} to the Focus Role, or look at Candidates instead (for example if you know they aren't right for this client)?`,
+      `Assign ${name} to the Focus Role, or look at Candidates instead (for example if you know they aren't right for this role)?`,
     assignIcon: <UserCheck className="size-4" aria-hidden />,
     assign: (name) => `Assign ${name}`,
     skip: "Look at Candidates instead",

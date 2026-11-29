@@ -56,7 +56,7 @@ def test_the_answer_goes_back_to_the_project_reader() -> None:
 
 def test_technology_open_goes_to_the_options() -> None:
     step = _goes_to(make.run(project_reading=make.reading("open")), "suggest_options")
-    assert "left the technology open" in _handoff(step).reason
+    assert "leaves the technology open" in _handoff(step).reason
 
 
 def test_options_wait_for_the_user_to_pick() -> None:
@@ -102,7 +102,7 @@ def test_a_picked_option_goes_to_the_technology_plan() -> None:
 
 def test_technology_chosen_goes_to_the_tech_advisor_check() -> None:
     step = _goes_to(make.run(project_reading=make.reading("chosen")), "check_technology")
-    assert "the client chose React + Node.js" in _handoff(step).reason
+    assert "the Brief names React + Node.js" in _handoff(step).reason
 
 
 def test_a_checked_choice_goes_to_the_technology_plan() -> None:

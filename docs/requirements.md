@@ -2,15 +2,15 @@
 
 > **Source of truth.** This file is the living version of the requirements; update it when requirements change. `Brief-to-Hire-Requirements.pdf` is the original from November 2026 and is not kept up to date. Capitalised terms (Brief, Focus Role, Bench Member…) are defined in [`GLOSSARY.md`](../GLOSSARY.md).
 
-From a client project brief to a ready team, powered by a team of AI agents.
+From a Brief to a ready team, powered by a team of AI agents.
 
-Author: Saboor Elahi · Event: SSI Agent-A-Thon 2026 · Last updated: 27 November 2026
+Author: Saboor Elahi · Event: SSI Agent-A-Thon 2026 · Last updated: 30 November 2026
 
 ## 1. The problem and the idea
 
 When a software services company like SSI wins a new project, turning the client's description into the right technology plan and the right team takes time and effort. Staffing from people already available in the company (the Bench) first, and hiring only for the gaps, saves both time and cost.
 
-Brief-to-Hire does this work with several AI agents, each with its own job, that hand work to one another and check each other's results, so a project Brief becomes a staffed role and a Kickoff Summary in minutes instead of days.
+Brief-to-Hire does this work with several AI agents, each with its own job, that hand work to one another and check each other's results, so a Brief (a project description, or just a role's technical details) becomes a staffed role and a Kickoff Summary in minutes instead of days.
 
 ## 2. Starting scope (first version)
 
@@ -24,7 +24,7 @@ The Technology Plan lists every role the project needs, but a Run staffs only th
 
 | | |
 |---|---|
-| **What goes in** | A client Brief: typed in, or picked from two samples. |
+| **What goes in** | A Brief: product details (a client's project description) or technical details only (a role posting, or a list of skills and technologies). Typed in, or picked from the samples. |
 | **What comes out** | A Technology Plan, the Focus Role filled by a Bench Member or a hired Candidate (or marked open), and a one-page Kickoff Summary. |
 | **Who it helps** | Project, delivery and hiring teams at a services company like SSI. |
 | **Speed** | Every agent step shows its progress live and finishes in about 30 seconds or less. The rest of a Run moves at the user's pace. |
@@ -64,23 +64,28 @@ flowchart TD
 
 ### 5.1 Share the Brief
 
-- The user types a Brief, or tries one of two sample Briefs with one click:
+- The user types a Brief in one of two ways:
+  - **Product details:** what needs to be built, who will use it and any timeline, with the technology named or left open.
+  - **Technical details only:** a role posting, or a list of skills and technologies, with no product story. This is a complete Brief: a request to staff the role it describes.
+- Or the user tries a sample Brief with one click:
   - **Technology open:** the client hasn't chosen technology, and no Bench Member fits the Focus Role, so the Run goes through hiring and an Interview.
   - **Technology chosen:** the client has chosen technology, and the Bench has a Strong or Close Match.
+  - **Technical details only:** a role posting for a Node.js backend developer with no product story. No Bench Member fits, so the Run goes through hiring.
 - The app reminds users not to share real client or personal details.
 
 ### 5.2 Understand the Brief
 
 - The Project Reader lists what the project needs (for example payments, a mobile app, live updates) and the skills that calls for.
-- It decides whether the client has chosen technology or left it open.
+- It decides whether the Brief names the technology or leaves it open.
+- For a Brief with only technical details, the needs are the work and skill areas those details call for, and the technology counts as chosen when it names technologies. Missing product details are not a reason to ask a question.
 - If the Brief is too short or unclear, it asks the user **one** follow-up question before going on.
 
 ### 5.3 Plan the team
 
-- **Technology open:** the Tech Advisor recommends 2–3 options, explains why in plain words, and lists the trade-offs. The user can ask up to 3 questions, then picks an option, edits one, or writes their own. The Tech Advisor checks an edited or user-written option the way it checks a client's chosen technology, pointing out risks, before it builds the Technology Plan.
+- **Technology open:** the Tech Advisor recommends 2–3 options, explains why in plain words, and lists the trade-offs. The user can ask up to 3 questions, then picks an option, edits one, or writes their own. The Tech Advisor checks an edited or user-written option the way it checks technology named in the Brief, pointing out risks, before it builds the Technology Plan.
 - **Changing the technology:** until the Bench Matcher runs, the user can go back and change the technology. The app warns that the Technology Plan will be rebuilt, clears the plan, the Reviewer's check and the chosen role, and returns to the options. Once the Bench Matcher has run, changing the technology means starting a new Run.
-- **Technology chosen:** the Tech Advisor checks that the choice makes sense and points out risks.
-- The Tech Advisor lists the roles needed, gives a rough size (such as "about 3 months, 4 people"), and recommends the **Focus Role** with a one-line reason.
+- **Technology chosen:** the Tech Advisor checks that the choice makes sense and points out risks. For a Brief with only technical details, it checks that the technologies fit together and suit the role, and doesn't count unknown product scope as a risk.
+- The Tech Advisor lists the roles needed, gives a rough size (such as "about 3 months, 4 people"), and recommends the **Focus Role** with a one-line reason. For a Brief with only technical details, the plan centres on the role it describes, which is the Focus Role, and the Reviewer doesn't fail the plan because the product isn't described.
 - After the Reviewer's check, the user picks the role to staff (a Human Gate), with the Tech Advisor's recommendation marked. The Bench Matcher, Candidate Finder, Interviewer and Kickoff Summary all work on the picked role.
 - The Reviewer checks the Technology Plan against a checklist: every need in the Brief is covered by a role, the timeline and team size are plausible, and the technology fits the platform. The side panel shows each item as ✓ or ✗, even when everything passes. If something fails, the Reviewer sends the plan back to the Tech Advisor **once**. Concerns that remain after the second version are shown and carried into the Kickoff Summary.
 

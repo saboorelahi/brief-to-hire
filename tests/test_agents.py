@@ -48,6 +48,7 @@ from api.agents.tech_advisor import (
     revise_technology_plan,
     suggest_options,
 )
+from api.prompt_blocks import TECHNICAL_ONLY_BRIEF
 from api.sample_data import bench_member_by_id
 from api.tool_steps import ToolStep
 from tests import builders as make
@@ -174,6 +175,33 @@ def test_an_option_name_must_be_short() -> None:
             why="w",
             trade_offs=["x"],
         )
+
+
+def test_every_task_that_reads_the_brief_accepts_a_technical_only_brief(
+    use_model: UseModel,
+) -> None:
+    # A role posting or skill list with no product story is a request to staff that role: the
+    # Project Reader, the Tech Advisor's check and plan, and the Reviewer all get that rule.
+    brief = "Skills needed: Python, Django, PostgreSQL, Docker, AWS."
+    prompts: list[str] = []
+    reading = make.reading("chosen")
+    use_model(_capturing({"reading": reading.model_dump(), "follow_up_question": None}, prompts))
+    asyncio.run(read_brief(brief))
+    use_model(_capturing(make.technology_check().model_dump(), prompts))
+    check = asyncio.run(check_technology(brief, reading))
+    use_model(_capturing(make.technology_plan().model_dump(), prompts))
+    plan = asyncio.run(build_technology_plan(brief, reading, check))
+    use_model(
+        _capturing(
+            {"needs_covered": _check(), "size_plausible": _check(), "technology_fits": _check()},
+            prompts,
+        )
+    )
+    asyncio.run(review_technology_plan(brief, reading, check, plan))
+
+    assert len(prompts) == 4
+    for prompt in prompts:
+        assert TECHNICAL_ONLY_BRIEF.splitlines()[0] in prompt
 
 
 def test_option_names_must_be_unique() -> None:

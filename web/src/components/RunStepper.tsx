@@ -1,12 +1,13 @@
 import { Check, Minus } from "lucide-react";
 import type { HumanGate, Run } from "../api/types";
 import type { RunStatus } from "../runReducer";
-import { scrollToElement } from "./ui";
 
 type Props = {
   run: Run | null;
   status: RunStatus;
   humanGate: HumanGate | null;
+  /** Open a step's finished stages and scroll to the first, given their ids in page order. */
+  onOpenStep: (stageIds: string[]) => void;
 };
 
 type StepStatus = "completed" | "current" | "skipped" | "upcoming";
@@ -15,19 +16,24 @@ type StepDef = {
   id: string;
   label: string;
   shortLabel: string;
-  anchorId: string;
+  /** The stages that make up this step, in page order. */
+  stageIds: string[];
   stepStatus: StepStatus;
   hint?: string;
 };
 
+const BRIEF_STAGES = ["stage-brief", "stage-follow-up", "stage-project-reading"];
+const TECHNOLOGY_PLAN_STAGES = ["stage-tech-options", "stage-tech-check", "stage-tech-plan"];
+const STAFFING_STAGES = ["stage-bench", "candidates"];
+
 function deriveSteps(run: Run | null, humanGate: HumanGate | null): StepDef[] {
   if (!run) {
     return [
-      { id: "brief", label: "Brief", shortLabel: "Brief", anchorId: "stage-brief", stepStatus: "current" },
-      { id: "technology-plan", label: "Tech Plan", shortLabel: "Plan", anchorId: "stage-tech-plan", stepStatus: "upcoming" },
-      { id: "staffing", label: "Bench / Candidates", shortLabel: "Staffing", anchorId: "stage-staffing", stepStatus: "upcoming" },
-      { id: "interview", label: "Interview", shortLabel: "Interview", anchorId: "stage-interview", stepStatus: "upcoming" },
-      { id: "kickoff", label: "Kickoff", shortLabel: "Kickoff", anchorId: "kickoff-summary", stepStatus: "upcoming" },
+      { id: "brief", label: "Brief", shortLabel: "Brief", stageIds: BRIEF_STAGES, stepStatus: "current" },
+      { id: "technology-plan", label: "Tech Plan", shortLabel: "Plan", stageIds: TECHNOLOGY_PLAN_STAGES, stepStatus: "upcoming" },
+      { id: "staffing", label: "Bench / Candidates", shortLabel: "Staffing", stageIds: STAFFING_STAGES, stepStatus: "upcoming" },
+      { id: "interview", label: "Interview", shortLabel: "Interview", stageIds: ["stage-interview"], stepStatus: "upcoming" },
+      { id: "kickoff", label: "Kickoff", shortLabel: "Kickoff", stageIds: ["kickoff-summary"], stepStatus: "upcoming" },
     ];
   }
 
@@ -70,28 +76,28 @@ function deriveSteps(run: Run | null, humanGate: HumanGate | null): StepDef[] {
       id: "brief",
       label: "Brief",
       shortLabel: "Brief",
-      anchorId: "stage-brief",
+      stageIds: BRIEF_STAGES,
       stepStatus: briefStatus,
     },
     {
       id: "technology-plan",
       label: "Tech Plan",
       shortLabel: "Plan",
-      anchorId: run.technology_plan ? "stage-tech-plan" : "stage-tech-options",
+      stageIds: TECHNOLOGY_PLAN_STAGES,
       stepStatus: technologyPlanStatus,
     },
     {
       id: "staffing",
       label: "Bench / Candidates",
       shortLabel: "Staffing",
-      anchorId: run.ranked_candidates ? "candidates" : "stage-bench",
+      stageIds: STAFFING_STAGES,
       stepStatus: staffingStatus,
     },
     {
       id: "interview",
       label: "Interview",
       shortLabel: "Interview",
-      anchorId: "stage-interview",
+      stageIds: ["stage-interview"],
       stepStatus: interviewStatus,
       hint: assignedFromBench ? "Filled from Bench" : undefined,
     },
@@ -99,14 +105,14 @@ function deriveSteps(run: Run | null, humanGate: HumanGate | null): StepDef[] {
       id: "kickoff",
       label: "Kickoff",
       shortLabel: "Kickoff",
-      anchorId: "kickoff-summary",
+      stageIds: ["kickoff-summary"],
       stepStatus: kickoffStatus,
     },
   ];
 }
 
 /** Sticky top 5-stage pipeline stepper + locked Run Context Strip (Technology & Focus Role). */
-export function RunStepper({ run, status, humanGate }: Props) {
+export function RunStepper({ run, status, humanGate, onOpenStep }: Props) {
   const steps = deriveSteps(run, humanGate);
   const chosenTechnology =
     run?.technology_plan?.technology ??
@@ -179,7 +185,7 @@ export function RunStepper({ run, status, humanGate }: Props) {
                     type="button"
                     aria-current={isCurrent ? "step" : undefined}
                     title={step.hint}
-                    onClick={() => scrollToElement(document.getElementById(step.anchorId))}
+                    onClick={() => onOpenStep(step.stageIds)}
                     className="rounded-md px-1 py-1 transition-colors hover:bg-rail sm:px-1.5"
                   >
                     {content}
