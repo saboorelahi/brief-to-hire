@@ -222,16 +222,22 @@ def next_step(run: Run) -> NextStep | HumanGate | None:
                 f"{chosen.candidate.name}'s weak spots",
             ),
         )
+    change = run.question_change
+    changed = change is not None and change.applied
     if run.interview_questions_review is None:
-        revised = run.interview_questions_send_back is not None
-        return NextStep(
-            "review_interview_questions",
-            HandoffEvent(
-                to="Reviewer",
-                reason=f"to check the {'fixed ' if revised else ''}interview questions",
-            ),
-        )
-    if run.interview_questions_review.failed_items() and run.interview_questions_send_back is None:
+        if changed:
+            reason = "to check the changed questions"
+        elif run.interview_questions_send_back is not None:
+            reason = "to check the fixed interview questions"
+        else:
+            reason = "to check the interview questions"
+        return NextStep("review_interview_questions", HandoffEvent(to="Reviewer", reason=reason))
+    # Changed questions are checked once and never sent back: one change, one check.
+    if (
+        run.interview_questions_review.failed_items()
+        and run.interview_questions_send_back is None
+        and change is None
+    ):
         return NextStep(
             "revise_interview_questions",
             SendBackEvent(
@@ -240,6 +246,13 @@ def next_step(run: Run) -> NextStep | HumanGate | None:
                 failed_items=run.interview_questions_review.failed_items(),
             ),
         )
+    if change is not None and not change.applied:
+        reason = (
+            f"to change the questions as you asked: {change.note}"
+            if change.note
+            else "to write different questions on the same weak spots, as you asked"
+        )
+        return NextStep("revise_interview_questions", HandoffEvent(to="Interviewer", reason=reason))
     if run.interview_decision is None:
         return INTERVIEW
     if run.interview_decision == "end_run":
@@ -446,14 +459,23 @@ async def review_interview_questions_node(run: Run) -> dict[str, Any]:
     chosen = run.ranked_candidate_to_interview()
     assert chosen is not None
     review = await review_interview_questions(plan, chosen, run.interview_questions)
-    get_stream_writer()(
-        _checklist_event(
+    change = run.question_change
+    if change is not None and change.applied:
+        # The user's change is checked once; a failed item is carried, not sent back.
+        event = ChecklistEvent(
+            agent="Reviewer",
+            title="Changed interview questions checklist",
+            items=review.items,
+            concerns_carried=bool(review.failed_items()),
+        )
+    else:
+        event = _checklist_event(
             "Interview questions checklist",
             "Fixed interview questions checklist",
             review,
             run.interview_questions_send_back,
         )
-    )
+    get_stream_writer()(event)
     return {"interview_questions_review": review}
 
 
@@ -463,6 +485,22 @@ async def revise_interview_questions_node(run: Run) -> dict[str, Any]:
     assert run.interview_questions_review is not None
     chosen = run.ranked_candidate_to_interview()
     assert chosen is not None
+    change = run.question_change
+    if change is not None and not change.applied:
+        questions = await revise_interview_questions(plan, chosen, run.interview_questions, change)
+        get_stream_writer()(
+            StepEvent(
+                agent="Interviewer",
+                message="Changed the questions as you asked. "
+                + describe_interview_questions(questions),
+            )
+        )
+        # The Reviewer checks the changed set once; any earlier send-back is kept.
+        return {
+            "interview_questions": questions,
+            "interview_questions_review": None,
+            "question_change": change.model_copy(update={"applied": True}),
+        }
     review = run.interview_questions_review
     questions = await revise_interview_questions(
         plan, chosen, run.interview_questions, review.concerns()

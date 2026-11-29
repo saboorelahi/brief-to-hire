@@ -391,9 +391,16 @@ def build_kickoff_summary(run: "Run") -> KickoffSummary:
         onboarding += staffing.onboarding
 
     risks = []
+    # Questions changed as the user asked are checked once, so their concerns are the new
+    # set's, whatever happened to the first set.
+    changed = run.question_change is not None and run.question_change.applied
     reviews = [
         ("Technology Plan", run.technology_plan_review, run.technology_plan_send_back),
-        ("interview questions", run.interview_questions_review, run.interview_questions_send_back),
+        (
+            "changed interview questions" if changed else "interview questions",
+            run.interview_questions_review,
+            None if changed else run.interview_questions_send_back,
+        ),
     ]
     for subject, review, send_back in reviews:
         still_open = ", still open after one send-back" if send_back else ""

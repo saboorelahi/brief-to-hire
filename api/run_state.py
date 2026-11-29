@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from api.agents.bench_matcher import BenchMatch
 from api.agents.candidate_finder import RankedCandidate
-from api.agents.interviewer import FIT_THRESHOLD, InterviewQuestions
+from api.agents.interviewer import FIT_THRESHOLD, InterviewQuestions, QuestionChange
 from api.agents.project_reader import FollowUp, ProjectReading
 from api.agents.reviewer import InterviewQuestionsReview, TechnologyPlanReview
 from api.agents.tech_advisor import (
@@ -92,6 +92,9 @@ class Run(BaseModel):
     interview_questions_review: InterviewQuestionsReview | None = None
     # The Reviewer's failed check that sent the questions back to the Interviewer, at most once.
     interview_questions_send_back: InterviewQuestionsReview | None = None
+    # Human Gate: the user asked the Interviewer to change this Candidate's questions, before
+    # scoring. At most once per Candidate: cleared with the Interview.
+    question_change: QuestionChange | None = None
     # Human Gate: the user's score for each question, in question order (None: not scored).
     interview_scores: list[InterviewScore | None] | None = None
     interview_decision: InterviewDecision | None = None
@@ -275,6 +278,25 @@ class Run(BaseModel):
         question_count = len(self.interview_questions.questions) if self.interview_questions else 0
         if len(self.interview_scores) != question_count:
             raise ValueError("interview_scores must have one entry per interview question")
+        return self
+
+    @model_validator(mode="after")
+    def question_change_before_scoring(self) -> Self:
+        change = self.question_change
+        if change is None:
+            return self
+        if self.interview_questions is None or self.candidate_to_interview is None:
+            raise ValueError("a question change is for the current Interview")
+        if change.applied:
+            return self
+        review = self.interview_questions_review
+        check_settled = review is not None and (
+            not review.failed_items() or self.interview_questions_send_back is not None
+        )
+        if not check_settled:
+            raise ValueError("ask for a change once the Reviewer has checked the questions")
+        if any(score is not None for score in self.interview_scores or []):
+            raise ValueError("ask for a change before any answer is scored")
         return self
 
     @model_validator(mode="after")

@@ -102,6 +102,30 @@ from tests import builders as make
             {"earlier_interviews": [make.finished_interview(c) for c in make.CANDIDATE_IDS]},
             "every ranked Candidate has already been interviewed",
         ),
+        (
+            "interview_questions_review",
+            {"question_change": {"note": "x" * 301}},
+            "at most 300 characters",
+        ),
+        (
+            # Cleared with the Interview: "Interview another Candidate" clears it too.
+            "ranked_candidates",
+            {
+                "earlier_interviews": [make.finished_interview(make.CANDIDATE_IDS[0])],
+                "question_change": {"note": "Harder", "applied": True},
+            },
+            "for the current Interview",
+        ),
+        (
+            "interview_questions",
+            {"question_change": {"note": "Harder"}},
+            "once the Reviewer has checked the questions",
+        ),
+        (
+            "interview_questions_review",
+            {"question_change": {"note": "Harder"}, "interview_scores": [4] + [None] * 9},
+            "before any answer is scored",
+        ),
     ],
 )
 def test_an_inconsistent_run_is_rejected(stage: str, overrides: dict[str, Any], error: str) -> None:

@@ -316,3 +316,42 @@ def test_a_finished_run_has_no_next_step() -> None:
     run = make.run_until("interview_scores", interview_decision="hire")
     run = run.model_copy(update={"kickoff_summary": build_kickoff_summary(run)})
     assert next_step(run) is None
+
+
+# --- Asking the Interviewer for different questions (once per Candidate) --------------------
+
+
+def test_a_question_change_goes_to_the_interviewer_with_the_note() -> None:
+    run = make.run_until(
+        "interview_questions_review", question_change={"note": "More on system design"}
+    )
+    step = _goes_to(run, "revise_interview_questions")
+    handoff = _handoff(step)
+    assert handoff.to == "Interviewer"
+    assert handoff.reason == "to change the questions as you asked: More on system design"
+
+
+def test_an_empty_note_asks_for_different_questions_on_the_same_weak_spots() -> None:
+    run = make.run_until("interview_questions_review", question_change={"note": "  "})
+    step = _goes_to(run, "revise_interview_questions")
+    assert "same weak spots" in _handoff(step).reason
+
+
+def test_the_changed_questions_go_to_the_reviewer() -> None:
+    applied = {"note": "Harder", "applied": True}
+    run = make.run_until("interview_questions", question_change=applied)
+    step = _goes_to(run, "review_interview_questions")
+    assert _handoff(step) == HandoffEvent(to="Reviewer", reason="to check the changed questions")
+
+
+def test_checked_changed_questions_wait_for_the_interview_even_if_they_fail() -> None:
+    applied = {"note": "Harder", "applied": True}
+    passed = make.run_until("interview_questions_review", question_change=applied)
+    assert next_step(passed) == INTERVIEW
+    # One change, one check: a failed item is carried, not sent back.
+    failed = make.run_until(
+        "interview_questions_review",
+        interview_questions_review=make.questions_review(True, False, True),
+        question_change=applied,
+    )
+    assert next_step(failed) == INTERVIEW
