@@ -1,5 +1,6 @@
-# Local development: runtime dependencies plus the dev server and linter.
+# Local development: runtime dependencies plus the dev server, linter and tests.
 -r requirements.txt
 uvicorn==0.38.0
 python-dotenv==1.2.4
 ruff==0.14.6
+pytest==8.4.2

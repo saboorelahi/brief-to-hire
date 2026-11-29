@@ -7,5 +7,6 @@
 # Local-only folders.
 .venv/
 .scratch/
+tests/
 web/node_modules/
 web/dist/

@@ -1,0 +1,267 @@
+"""Each agent's tasks return their typed output, and the validators that keep the model's
+answers in line reject bad ones. The model is Pydantic AI's TestModel: it answers with the
+given output and calls the agent's real tools, so nothing reaches a provider."""
+
+import asyncio
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+from pydantic import BaseModel, ValidationError
+from pydantic_ai.models import Model
+from pydantic_ai.models.test import TestModel
+
+from api.agents.bench_matcher import BenchMatchDecision, match_focus_role, start_date
+from api.agents.candidate_finder import (
+    PLACEHOLDER_ID,
+    CandidateRankingDecision,
+    PlaceholderProfile,
+    rank_candidates,
+)
+from api.agents.interviewer import revise_interview_questions, write_interview_questions
+from api.agents.project_reader import ProjectReading, read_brief
+from api.agents.reviewer import (
+    CheckResult,
+    InterviewQuestionsReview,
+    TechnologyPlanReview,
+    review_interview_questions,
+    review_technology_plan,
+)
+from api.agents.tech_advisor import (
+    TechnologyCheck,
+    TechnologyOption,
+    TechnologyOptions,
+    TechnologyPlan,
+    build_technology_plan,
+    check_technology,
+    revise_technology_plan,
+    suggest_options,
+)
+from api.sample_data import bench_member_by_id
+from api.tool_steps import ToolStep
+from tests import builders as make
+
+UseModel = Callable[[Model], None]
+
+
+def _answering(output: BaseModel | dict[str, Any]) -> TestModel:
+    data = output.model_dump() if isinstance(output, BaseModel) else output
+    return TestModel(custom_output_args=data)
+
+
+def _check(note: str = "Fine.", passed: bool = True) -> dict[str, Any]:
+    return {"note": note, "passed": passed}
+
+
+# --- Project Reader -------------------------------------------------------------------------
+
+
+def test_project_reader_returns_a_project_reading(use_model: UseModel) -> None:
+    use_model(_answering(make.reading("chosen")))
+    reading = asyncio.run(read_brief("A made-up Brief."))
+    assert isinstance(reading, ProjectReading)
+    assert reading.technology.status == "chosen"
+
+
+# --- Tech Advisor ---------------------------------------------------------------------------
+
+
+def test_tech_advisor_tasks_return_their_typed_outputs(use_model: UseModel) -> None:
+    use_model(_answering(make.options()))
+    assert isinstance(asyncio.run(suggest_options("Brief", make.reading())), TechnologyOptions)
+
+    use_model(_answering(make.technology_check()))
+    assert isinstance(
+        asyncio.run(check_technology("Brief", make.reading("chosen"))), TechnologyCheck
+    )
+
+    use_model(_answering(make.technology_plan()))
+    built = asyncio.run(build_technology_plan("Brief", make.reading(), make.option()))
+    assert isinstance(built, TechnologyPlan) and built.team_size == 3
+
+    fixed = asyncio.run(
+        revise_technology_plan(
+            "Brief", make.reading(), make.option(), make.technology_plan(), ["A concern."]
+        )
+    )
+    assert isinstance(fixed, TechnologyPlan)
+
+
+def test_an_option_name_must_be_short() -> None:
+    with pytest.raises(ValidationError, match="too long"):
+        TechnologyOption(
+            name="Cross-platform apps on a managed cloud backend with real-time sync",
+            summary="s",
+            why="w",
+            trade_offs=["x"],
+        )
+
+
+def test_the_focus_role_must_be_one_of_the_roles() -> None:
+    data = make.technology_plan().model_dump()
+    data["focus_role"] = "Designer"
+    with pytest.raises(ValidationError, match="focus_role"):
+        TechnologyPlan.model_validate(data)
+
+
+# --- Reviewer -------------------------------------------------------------------------------
+
+
+def test_reviewer_labels_each_checklist_item_in_order(use_model: UseModel) -> None:
+    use_model(
+        _answering(
+            {
+                "needs_covered": _check(),
+                "size_plausible": _check("Three weeks is too short.", passed=False),
+                "technology_fits": _check(),
+            }
+        )
+    )
+    review = asyncio.run(
+        review_technology_plan("Brief", make.reading(), make.option(), make.technology_plan())
+    )
+    assert isinstance(review, TechnologyPlanReview)
+    assert [item.label for item in review.items] == [
+        "Every need in the Brief is covered by a role",
+        "The timeline and team size are plausible",
+        "The technology fits the platform",
+    ]
+    assert review.concerns() == [
+        "The timeline and team size are plausible: no. Three weeks is too short."
+    ]
+
+
+def test_reviewer_checks_the_interview_questions(use_model: UseModel) -> None:
+    use_model(
+        _answering(
+            {
+                "fit_focus_role": _check(),
+                "target_weak_spots": _check(),
+                "sample_answers_correct": _check(),
+            }
+        )
+    )
+    review = asyncio.run(
+        review_interview_questions(make.technology_plan(), make.ranked()[0], make.questions())
+    )
+    assert isinstance(review, InterviewQuestionsReview)
+    assert all(item.passed for item in review.items) and review.concerns() == []
+
+
+def test_a_checklist_note_must_be_short() -> None:
+    with pytest.raises(ValidationError, match="too long"):
+        CheckResult(note="word " * 40, passed=False)
+
+
+# --- Bench Matcher --------------------------------------------------------------------------
+
+
+def test_bench_matcher_attaches_the_member_and_start_date(use_model: UseModel) -> None:
+    use_model(
+        _answering(
+            {
+                "match_type": "strong_match",
+                "bench_member_id": make.FREE_BENCH_MEMBER_ID,
+                "reasoning": "Fits.",
+                "skill_gaps": [],
+            }
+        )
+    )
+    steps: list[ToolStep] = []
+    match = asyncio.run(match_focus_role(make.technology_plan(), on_tool_step=steps.append))
+    member = bench_member_by_id(make.FREE_BENCH_MEMBER_ID)
+    assert member is not None
+    assert match.bench_member == member and match.start_date == start_date(member)
+    # TestModel calls the real search tool, which reports its call and result.
+    assert [(step.tool, step.phase) for step in steps][:2] == [
+        ("search_bench", "call"),
+        ("search_bench", "result"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("decision", "error"),
+    [
+        ({"match_type": "no_match", "bench_member_id": "bm-01"}, "null for no_match"),
+        ({"match_type": "strong_match", "bench_member_id": "bm-99"}, "id of a Bench Member"),
+        ({"match_type": "strong_match", "bench_member_id": "bm-17"}, "isn't free within"),
+        ({"match_type": "close_match", "bench_member_id": "bm-01"}, "must list the skill gaps"),
+    ],
+)
+def test_bench_match_decisions_are_checked(decision: dict[str, Any], error: str) -> None:
+    with pytest.raises(ValidationError, match=error):
+        BenchMatchDecision.model_validate({"reasoning": "r", "skill_gaps": [], **decision})
+
+
+# --- Candidate Finder -----------------------------------------------------------------------
+
+
+def _entry(candidate_id: str, level: str) -> dict[str, str]:
+    return {"candidate_id": candidate_id, "ranking_level": level, "strength": "s", "risk": "r"}
+
+
+def test_candidate_finder_attaches_full_profiles(use_model: UseModel) -> None:
+    use_model(
+        _answering(
+            {
+                "ranking": [_entry("cand-01", "strong"), _entry("cand-03", "partial")],
+                "placeholder": None,
+            }
+        )
+    )
+    ranked = asyncio.run(rank_candidates(make.technology_plan()))
+    assert [entry.candidate.id for entry in ranked] == ["cand-01", "cand-03"]
+    assert [entry.rank for entry in ranked] == [1, 2]
+    assert ranked[0].candidate.name  # the full profile, though the model never saw names
+
+
+def test_candidate_finder_adds_a_placeholder_last_when_none_fits(use_model: UseModel) -> None:
+    use_model(
+        _answering(
+            {
+                "ranking": [_entry("cand-07", "partial")],
+                "placeholder": make.placeholder_profile().model_dump(),
+            }
+        )
+    )
+    ranked = asyncio.run(rank_candidates(make.technology_plan()))
+    last = ranked[-1]
+    assert last.is_placeholder and last.candidate.id == PLACEHOLDER_ID and last.rank == 2
+    assert last.ranking_level is None
+    assert not ranked[0].is_placeholder
+
+
+@pytest.mark.parametrize(
+    ("decision", "error"),
+    [
+        ({"ranking": [_entry("cand-01", "good")], "placeholder": "yes"}, "set placeholder to null"),
+        ({"ranking": [_entry("cand-01", "partial")], "placeholder": None}, "write the placeholder"),
+        ({"ranking": [_entry("cand-99", "strong")], "placeholder": None}, "unknown candidate_id"),
+    ],
+)
+def test_ranking_decisions_are_checked(decision: dict[str, Any], error: str) -> None:
+    if decision["placeholder"] == "yes":
+        decision = {**decision, "placeholder": make.placeholder_profile().model_dump()}
+    with pytest.raises(ValidationError, match=error):
+        CandidateRankingDecision.model_validate(decision)
+
+
+def test_a_placeholder_has_exactly_one_weak_spot() -> None:
+    data = make.placeholder_profile().model_dump()
+    data["skills"] = [{**skill, "level": "expert"} for skill in data["skills"]]
+    with pytest.raises(ValidationError, match="exactly one skill"):
+        PlaceholderProfile.model_validate(data)
+
+
+# --- Interviewer ----------------------------------------------------------------------------
+
+
+def test_interviewer_writes_and_fixes_ten_questions(use_model: UseModel) -> None:
+    use_model(_answering(make.questions()))
+    written = asyncio.run(write_interview_questions(make.technology_plan(), make.ranked()[0]))
+    fixed = asyncio.run(
+        revise_interview_questions(
+            make.technology_plan(), make.ranked()[0], written, ["A concern."]
+        )
+    )
+    assert len(written.questions) == 10 and len(fixed.questions) == 10
