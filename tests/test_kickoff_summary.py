@@ -20,7 +20,11 @@ def test_hire_starts_one_month_from_today() -> None:
 
 def test_strong_match_is_filled_from_the_bench() -> None:
     summary = build_kickoff_summary(
-        make.run_until("bench_match", bench_match=make.bench_match("strong_match"))
+        make.run_until(
+            "bench_match",
+            bench_match=make.bench_match("strong_match"),
+            bench_member_decision="assign",
+        )
     )
     assert "from the Bench, Strong Match" in summary.filled_how
     assert summary.start_date is not None and summary.start_date > date.today()
@@ -33,12 +37,38 @@ def test_close_match_assigned_with_training_has_training_notes() -> None:
         make.run_until(
             "bench_match",
             bench_match=make.bench_match("close_match"),
-            close_match_decision="assign_and_train",
+            bench_member_decision="assign",
         )
     )
     assert "Close Match, assigned with training" in summary.filled_how
     assert summary.training_notes[0].startswith("Node.js:")
     assert "## Training notes" in summary.markdown
+
+
+def test_a_skipped_bench_member_is_noted_in_the_risks() -> None:
+    run = make.run_until(
+        "interview_scores",
+        bench_match=make.bench_match("strong_match"),
+        bench_member_decision="look_at_candidates",
+        interview_decision="hire",
+    )
+    summary = build_kickoff_summary(run)
+    assert "hired Candidate" in summary.filled_how  # the hire fills the Focus Role
+    note = next(risk for risk in summary.risk_notes if "from the Bench was a" in risk)
+    assert note.startswith("Tamsin Vell from the Bench was a Strong Match and could have started")
+    assert note.endswith("you chose to look at Candidates instead.")
+
+
+def test_a_skipped_close_match_is_noted_with_its_own_wording() -> None:
+    run = make.run_until(
+        "interview_scores",
+        bench_match=make.bench_match("close_match"),
+        bench_member_decision="look_at_candidates",
+        interview_decision="end_run",
+    )
+    note = next(r for r in build_kickoff_summary(run).risk_notes if "from the Bench was a" in r)
+    assert "was a Close Match" in note
+    assert note.endswith("you chose to hire a Candidate instead of training them.")
 
 
 def test_end_the_run_marks_the_focus_role_open() -> None:

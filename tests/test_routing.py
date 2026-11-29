@@ -11,6 +11,7 @@ from api.graph import (
     CHOOSE_ANOTHER_CANDIDATE,
     CHOOSE_CANDIDATE,
     DECIDE_CLOSE_MATCH,
+    DECIDE_STRONG_MATCH,
     INTERVIEW,
     PICK_TECHNOLOGY_OPTION,
     NextStep,
@@ -169,12 +170,29 @@ def test_a_passed_technology_plan_goes_to_the_bench_matcher() -> None:
     assert "Backend developer" in _handoff(step).reason
 
 
-def test_a_strong_match_goes_straight_to_the_kickoff_summary() -> None:
-    step = _goes_to(
-        make.run_until("bench_match", bench_match=make.bench_match("strong_match")),
-        "write_kickoff_summary",
+def test_a_strong_match_waits_for_the_user() -> None:
+    run = make.run_until("bench_match", bench_match=make.bench_match("strong_match"))
+    assert next_step(run) == DECIDE_STRONG_MATCH
+
+
+def test_an_assigned_strong_match_goes_to_the_kickoff_summary() -> None:
+    run = make.run_until(
+        "bench_match",
+        bench_match=make.bench_match("strong_match"),
+        bench_member_decision="assign",
     )
-    assert "Strong Match" in _handoff(step).reason
+    step = _goes_to(run, "write_kickoff_summary")
+    assert "you assigned Tamsin Vell from the Bench (Strong Match)" in _handoff(step).reason
+
+
+def test_a_skipped_strong_match_goes_to_the_candidate_finder() -> None:
+    run = make.run_until(
+        "bench_match",
+        bench_match=make.bench_match("strong_match"),
+        bench_member_decision="look_at_candidates",
+    )
+    step = _goes_to(run, "find_candidates")
+    assert "look at Candidates instead of assigning Tamsin Vell" in _handoff(step).reason
 
 
 def test_a_close_match_waits_for_the_user() -> None:
@@ -186,17 +204,17 @@ def test_assign_and_train_goes_to_the_kickoff_summary() -> None:
     run = make.run_until(
         "bench_match",
         bench_match=make.bench_match("close_match"),
-        close_match_decision="assign_and_train",
+        bench_member_decision="assign",
     )
     step = _goes_to(run, "write_kickoff_summary")
     assert "assign and train" in _handoff(step).reason
 
 
-def test_hire_instead_goes_to_the_candidate_finder() -> None:
+def test_hiring_instead_of_a_close_match_goes_to_the_candidate_finder() -> None:
     run = make.run_until(
         "bench_match",
         bench_match=make.bench_match("close_match"),
-        close_match_decision="hire_instead",
+        bench_member_decision="look_at_candidates",
     )
     step = _goes_to(run, "find_candidates")
     assert "hire instead" in _handoff(step).reason

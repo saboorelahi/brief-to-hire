@@ -231,8 +231,8 @@ export type InterviewScore = 1 | 2 | 3 | 4 | 5;
 /** api/agents/interviewer.py: FIT_THRESHOLD, an Interview average at or above this is labelled Fit. */
 export const FIT_THRESHOLD = 3.5;
 
-/** api/run_state.py: CloseMatchDecision, what the user decided about a Close Match. */
-export type CloseMatchDecision = "assign_and_train" | "hire_instead";
+/** api/run_state.py: BenchMemberDecision, what the user decided about a matched Bench Member. */
+export type BenchMemberDecision = "assign" | "look_at_candidates";
 
 /** api/run_state.py: InterviewDecision, what the user decided after an Interview. */
 export type InterviewDecision = "hire" | "end_run";
@@ -269,8 +269,8 @@ export type Run = {
   /** The Reviewer's failed check that sent the Technology Plan back, at most once. */
   technology_plan_send_back: TechnologyPlanReview | null;
   bench_match: BenchMatch | null;
-  /** Human Gate: what the user decided about a Close Match. */
-  close_match_decision: CloseMatchDecision | null;
+  /** Human Gate: what the user decided about a matched (Strong or Close) Bench Member. */
+  bench_member_decision: BenchMemberDecision | null;
   ranked_candidates: RankedCandidate[] | null;
   /** Interviews finished before the current one, oldest first. */
   earlier_interviews: EarlierInterview[];
@@ -312,7 +312,7 @@ export type HumanGate = {
   kind:
     | "answer_follow_up"
     | "pick_technology_option"
-    | "decide_close_match"
+    | "decide_bench_match"
     | "choose_candidate"
     | "interview";
   prompt: string;

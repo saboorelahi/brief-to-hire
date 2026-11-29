@@ -1,13 +1,14 @@
-import { GraduationCap, UserSearch } from "lucide-react";
-import type { BenchMatch, CloseMatchDecision, MatchType } from "../api/types";
+import { GraduationCap, UserCheck, UserSearch } from "lucide-react";
+import type { ReactNode } from "react";
+import type { BenchMatch, BenchMemberDecision, MatchType } from "../api/types";
 
 type Props = {
   benchMatch: BenchMatch;
   focusRole: string;
-  /** Close Match Human Gate: the user's choice, once made. */
-  decision: CloseMatchDecision | null;
+  /** Strong or Close Match Human Gate: the user's choice, once made. */
+  decision: BenchMemberDecision | null;
   canDecide: boolean;
-  onDecide: (decision: CloseMatchDecision) => void;
+  onDecide: (decision: BenchMemberDecision) => void;
 };
 
 const MATCH_STYLES: Record<MatchType, { label: string; className: string }> = {
@@ -27,7 +28,8 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 
 /**
  * The Bench Matcher's result for the Focus Role: match type, Bench Member and skill gaps. For a
- * Close Match it is also a Human Gate: assign and train the Bench Member, or hire instead.
+ * Strong or Close Match it is also a Human Gate: assign the Bench Member (and train them, for a
+ * Close Match), or look at Candidates instead.
  */
 export function BenchMatchView({ benchMatch, focusRole, decision, canDecide, onDecide }: Props) {
   const style = MATCH_STYLES[benchMatch.match_type];
@@ -78,51 +80,101 @@ export function BenchMatchView({ benchMatch, focusRole, decision, canDecide, onD
           </div>
         )}
 
-        {benchMatch.match_type === "strong_match" && member && (
-          <p className="text-sm font-medium text-green-800">
-            {member.name} is assigned to the Focus Role. Bench Members are never interviewed.
-          </p>
-        )}
-
-        {benchMatch.match_type === "close_match" && member && (
-          <div className="space-y-2 border-t border-slate-200 pt-3">
-            {decision === null ? (
-              <>
-                <p className="text-sm">
-                  Assign {member.name} and train them on the gap, or hire a Candidate instead?
-                  Bench Members are never interviewed.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={!canDecide}
-                    onClick={() => onDecide("assign_and_train")}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-40"
-                  >
-                    <GraduationCap className="size-4" aria-hidden />
-                    Assign and train {member.name}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!canDecide}
-                    onClick={() => onDecide("hire_instead")}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-40"
-                  >
-                    <UserSearch className="size-4" aria-hidden />
-                    Hire a Candidate instead
-                  </button>
-                </div>
-              </>
-            ) : (
-              <p className="text-sm font-medium">
-                {decision === "assign_and_train"
-                  ? `You chose to assign and train ${member.name}.`
-                  : "You chose to hire a Candidate instead."}
-              </p>
-            )}
-          </div>
+        {member && benchMatch.match_type !== "no_match" && (
+          <BenchMemberDecisionPanel
+            matchType={benchMatch.match_type}
+            name={member.name}
+            decision={decision}
+            canDecide={canDecide}
+            onDecide={onDecide}
+          />
         )}
       </div>
     </section>
+  );
+}
+
+type MatchedType = Exclude<MatchType, "no_match">;
+
+/** What the Bench Member decision says for each kind of match. */
+const DECISION_COPY: Record<
+  MatchedType,
+  {
+    question: (name: string) => string;
+    assignIcon: ReactNode;
+    assign: (name: string) => string;
+    skip: string;
+    assigned: (name: string) => string;
+    skipped: (name: string) => string;
+  }
+> = {
+  strong_match: {
+    question: (name) =>
+      `Assign ${name} to the Focus Role, or look at Candidates instead (for example if you know they aren't right for this client)?`,
+    assignIcon: <UserCheck className="size-4" aria-hidden />,
+    assign: (name) => `Assign ${name}`,
+    skip: "Look at Candidates instead",
+    assigned: (name) => `You assigned ${name} to the Focus Role.`,
+    skipped: (name) => `You chose to look at Candidates instead of ${name}.`,
+  },
+  close_match: {
+    question: (name) => `Assign ${name} and train them on the gap, or hire a Candidate instead?`,
+    assignIcon: <GraduationCap className="size-4" aria-hidden />,
+    assign: (name) => `Assign and train ${name}`,
+    skip: "Hire a Candidate instead",
+    assigned: (name) => `You chose to assign and train ${name}.`,
+    skipped: () => "You chose to hire a Candidate instead.",
+  },
+};
+
+/** Human Gate for a Strong or Close Match: assign the Bench Member, or look at Candidates. */
+function BenchMemberDecisionPanel({
+  matchType,
+  name,
+  decision,
+  canDecide,
+  onDecide,
+}: {
+  matchType: MatchedType;
+  name: string;
+  decision: BenchMemberDecision | null;
+  canDecide: boolean;
+  onDecide: (decision: BenchMemberDecision) => void;
+}) {
+  const copy = DECISION_COPY[matchType];
+  return (
+    <div className="space-y-2 border-t border-slate-200 pt-3">
+      {decision === null ? (
+        <>
+          <p className="text-sm">
+            {copy.question(name)} Bench Members are never interviewed.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={!canDecide}
+              onClick={() => onDecide("assign")}
+              className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-40"
+            >
+              {copy.assignIcon}
+              {copy.assign(name)}
+            </button>
+            <button
+              type="button"
+              disabled={!canDecide}
+              onClick={() => onDecide("look_at_candidates")}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-40"
+            >
+              <UserSearch className="size-4" aria-hidden />
+              {copy.skip}
+            </button>
+          </div>
+        </>
+      ) : (
+        <p className="text-sm font-medium">
+          {decision === "assign" ? copy.assigned(name) : copy.skipped(name)}
+        </p>
+      )}
+    </div>
   );
 }

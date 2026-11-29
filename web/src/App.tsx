@@ -2,7 +2,7 @@ import { Info } from "lucide-react";
 import { useEffect, useReducer, useRef } from "react";
 import { ApiError, streamRunStage } from "./api/client";
 import type {
-  CloseMatchDecision,
+  BenchMemberDecision,
   InterviewScore,
   OwnTechnologyOption,
   Run,
@@ -120,9 +120,9 @@ export default function App() {
     continueRun(run);
   }
 
-  /** Close Match Human Gate: assign and train the Bench Member, or hire a Candidate instead. */
-  function decideCloseMatch(decision: CloseMatchDecision) {
-    if (state.run) continueRun({ ...state.run, close_match_decision: decision });
+  /** Bench Member Human Gate: assign the Strong or Close Match, or look at Candidates instead. */
+  function decideBenchMember(decision: BenchMemberDecision) {
+    if (state.run) continueRun({ ...state.run, bench_member_decision: decision });
   }
 
   /** Human Gate: the chosen Candidate goes into the Run state, which is sent back to continue. */
@@ -244,9 +244,9 @@ export default function App() {
                   <BenchMatchView
                     benchMatch={run.bench_match}
                     focusRole={run.technology_plan.focus_role}
-                    decision={run.close_match_decision}
-                    canDecide={status === "stopped" && humanGate?.kind === "decide_close_match"}
-                    onDecide={decideCloseMatch}
+                    decision={run.bench_member_decision}
+                    canDecide={status === "stopped" && humanGate?.kind === "decide_bench_match"}
+                    onDecide={decideBenchMember}
                   />
                 )}
 

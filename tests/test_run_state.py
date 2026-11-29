@@ -27,7 +27,11 @@ from tests import builders as make
             {"interview_scores": [4] * 9 + [None], "interview_decision": "end_run"},
             "every answer scored",
         ),
-        ("bench_match", {"close_match_decision": "hire_instead"}, "only for a Close Match"),
+        (
+            "bench_match",
+            {"bench_member_decision": "look_at_candidates"},
+            "only for a Strong or Close",
+        ),
         (
             "technology_options",
             {"technology_questions": [{"question": "Q?", "answer": "A."}] * 4},

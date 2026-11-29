@@ -256,7 +256,7 @@ def _bench_staffing(run: "Run") -> _Staffing:
     match = run.bench_match
     assert match is not None and match.bench_member is not None
     member = match.bench_member
-    # Worked out again now, in case the Run waited at the Close Match gate past midnight.
+    # Worked out again now, in case the Run waited at the Bench Member gate past midnight.
     start = start_date(member)
     first_name = _first_name(member.name)
     trained = match.match_type == "close_match"
@@ -305,6 +305,23 @@ def _bench_staffing(run: "Run") -> _Staffing:
         training=training,
         risks=risks,
         start_risk=start_risk,
+    )
+
+
+def _skipped_bench_member_note(run: "Run") -> str:
+    """A risk note: the matched Bench Member the user passed over, and when they could have
+    started."""
+    match = run.bench_match
+    assert match is not None and match.bench_member is not None
+    member = match.bench_member
+    if match.match_type == "strong_match":
+        label, choice = "Strong Match", "look at Candidates instead"
+    else:
+        label, choice = "Close Match", "hire a Candidate instead of training them"
+    start = start_date(member)
+    return (
+        f"{member.name} from the Bench was a {label} and could have started on "
+        f"{format_day(start)}, {_compared_with_hiring(start)}; you chose to {choice}."
     )
 
 
@@ -384,6 +401,8 @@ def build_kickoff_summary(run: "Run") -> KickoffSummary:
                 f"Reviewer concern about the {subject}{still_open}: {_sentence(item.note)}"
             )
     risks += staffing.risks
+    if run.skipped_bench_member():
+        risks.append(_skipped_bench_member_note(run))
     choice = run.technology_choice()
     if isinstance(choice, TechnologyCheck):
         if not choice.makes_sense:

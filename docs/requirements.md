@@ -24,7 +24,7 @@ The Technology Plan lists every role the project needs, but a Run staffs only th
 
 | | |
 |---|---|
-| **What goes in** | A client Brief: typed in, picked from two samples, or uploaded as a text-based PDF. |
+| **What goes in** | A client Brief: typed in, or picked from two samples. |
 | **What comes out** | A Technology Plan, the Focus Role filled by a Bench Member or a hired Candidate (or marked open), and a one-page Kickoff Summary. |
 | **Who it helps** | Project, delivery and hiring teams at a services company like SSI. |
 | **Speed** | Every agent step shows its progress live and finishes in about 30 seconds or less. The rest of a Run moves at the user's pace. |
@@ -45,10 +45,9 @@ flowchart TD
     TP --> R1["Reviewer<br/>checks the Technology Plan"]
     R1 -.->|"sent back"| TP
     R1 --> BM["Bench Matcher<br/>searches the Bench"]
-    BM -->|"Strong Match"| KS
-    BM -->|"Close Match"| G2{{"Assign and train,<br/>or hire instead?"}}
-    G2 -->|"assign and train"| KS
-    G2 -->|"hire instead"| CF
+    BM -->|"Strong or Close Match"| G2{{"Assign (and train, for a Close Match),<br/>or look at Candidates instead?"}}
+    G2 -->|"assign"| KS
+    G2 -->|"look at Candidates"| CF
     BM -->|"No Match"| CF["Candidate Finder<br/>searches and ranks Candidates<br/>(Placeholder Candidate if none fit)"]
     CF --> IV["Interviewer<br/>10 questions with Sample Answers"]
     IV --> R2["Reviewer<br/>checks the questions"]
@@ -64,10 +63,9 @@ flowchart TD
 
 ### 5.1 Share the Brief
 
-- The user types a Brief, uploads a text-based PDF, or tries one of two sample Briefs with one click:
+- The user types a Brief, or tries one of two sample Briefs with one click:
   - **Technology open:** the client hasn't chosen technology, and no Bench Member fits the Focus Role, so the Run goes through hiring and an Interview.
   - **Technology chosen:** the client has chosen technology, and the Bench has a Strong or Close Match.
-- PDF upload reads the text on the server with no LLM call. It accepts text-based PDFs up to about 5 pages. For scanned or empty PDFs it says: "Couldn't read text from this PDF; paste the text instead."
 - The app reminds users not to share real client or personal details.
 
 ### 5.2 Understand the Brief
@@ -88,8 +86,9 @@ flowchart TD
 
 - The Bench is a sample list of about 20 made-up Bench Members. Each has a name, title, seniority, skills with levels, an available-from date and a current project.
 - The Bench Matcher searches the Bench with a tool and reports one of three results. Only Bench Members free within the next 30 days can be a match; when fits are similar, it prefers whoever can start sooner. A matched Bench Member starts on the day they are free, or tomorrow if they are free already:
-  - **Strong Match:** the Bench Member is assigned and starts when free. The Run goes to the Kickoff Summary.
+  - **Strong Match:** the app shows the Bench Member and when they can start, and the user chooses to assign them (they start when free, and the Run goes to the Kickoff Summary) or to look at Candidates instead, for example when they know the Bench Member isn't right for this client.
   - **Close Match:** the app shows the skill gap and the user chooses to assign and train (starts when free, with training notes in the Kickoff Summary) or to hire instead.
+  - When the user passes over a matched Bench Member, the Kickoff Summary notes who it was and when they could have started.
   - **No Match:** the Run moves on to Candidates.
 - Bench Members are never interviewed.
 - When the role is filled from the Bench, the summary says so, gives the start date, and notes how much sooner this is than hiring (a hired Candidate starts one month from today).
@@ -183,7 +182,7 @@ All agents start on the Haiku model. Each agent reads its model name from an env
    - interviewing another Candidate
    - ending the Run
    - the Placeholder Candidate
-6. Add PDF upload and polish the interface.
+6. Polish the interface.
 7. Add spend tracking, tests and the README. Run one full Run through LiteLLM before the final deploy.
 
 ## 10. Later, if time allows

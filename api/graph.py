@@ -73,8 +73,12 @@ PICK_TECHNOLOGY_OPTION = HumanGate(
     kind="pick_technology_option",
     prompt="Waiting for you: pick, edit or write a technology option, or ask the Tech Advisor",
 )
+DECIDE_STRONG_MATCH = HumanGate(
+    kind="decide_bench_match",
+    prompt="Waiting for you: assign the Bench Member, or look at Candidates instead?",
+)
 DECIDE_CLOSE_MATCH = HumanGate(
-    kind="decide_close_match",
+    kind="decide_bench_match",
     prompt="Waiting for you: assign and train the Bench Member, or hire a Candidate instead?",
 )
 CHOOSE_CANDIDATE = HumanGate(
@@ -181,21 +185,23 @@ def next_step(run: Run) -> NextStep | HumanGate | None:
         )
     match = run.bench_match
     member_name = match.bench_member.name if match.bench_member else "the Bench Member"
+    strong = match.match_type == "strong_match"
+    if run.has_bench_member_match() and run.bench_member_decision is None:
+        return DECIDE_STRONG_MATCH if strong else DECIDE_CLOSE_MATCH
     if run.focus_role_from_bench():
         reason = (
-            f"because {member_name} from the Bench is a Strong Match"
-            if match.match_type == "strong_match"
+            f"because you assigned {member_name} from the Bench (Strong Match)"
+            if strong
             else f"because you chose to assign and train {member_name}"
         )
         return _to_kickoff_summary(run, reason)
-    if match.match_type == "close_match" and run.close_match_decision is None:
-        return DECIDE_CLOSE_MATCH
     if run.ranked_candidates is None:
-        reason = (
-            f"because you chose to hire instead of training {member_name}"
-            if run.close_match_decision == "hire_instead"
-            else "because no Bench Member fits the Focus Role"
-        )
+        if not run.skipped_bench_member():
+            reason = "because no Bench Member fits the Focus Role"
+        elif strong:
+            reason = f"because you chose to look at Candidates instead of assigning {member_name}"
+        else:
+            reason = f"because you chose to hire instead of training {member_name}"
         return NextStep("find_candidates", HandoffEvent(to="Candidate Finder", reason=reason))
     if not run.ranked_candidates:
         # Not expected: when nobody fits, the Candidate Finder writes a Placeholder Candidate.

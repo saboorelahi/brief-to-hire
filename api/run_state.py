@@ -25,8 +25,9 @@ BRIEF_MAX_CHARS = 20_000
 # The user's 1-5 score for one interview answer; the app never grades answers.
 InterviewScore = Annotated[int, Field(ge=1, le=5)]
 
-# Human Gate: what the user decided about a Close Match.
-CloseMatchDecision = Literal["assign_and_train", "hire_instead"]
+# Human Gate: what the user decided about a matched Bench Member (Strong or Close Match):
+# assign them (and train them, for a Close Match), or look at Candidates instead.
+BenchMemberDecision = Literal["assign", "look_at_candidates"]
 
 # Human Gate: what the user decided after an Interview. Interviewing another Candidate isn't a
 # decision here: the browser moves the Interview into `earlier_interviews` and clears it.
@@ -76,7 +77,7 @@ class Run(BaseModel):
     # at most once: a second failed check doesn't send it back again (§5.3).
     technology_plan_send_back: TechnologyPlanReview | None = None
     bench_match: BenchMatch | None = None
-    close_match_decision: CloseMatchDecision | None = None
+    bench_member_decision: BenchMemberDecision | None = None
     ranked_candidates: list[RankedCandidate] | None = None
     # Interviews finished before the current one, oldest first.
     earlier_interviews: list[EarlierInterview] = []
@@ -115,15 +116,18 @@ class Run(BaseModel):
         last = self.technology_questions[-1] if self.technology_questions else None
         return last if last is not None and last.answer is None else None
 
+    def has_bench_member_match(self) -> bool:
+        """Whether the Bench Matcher found a Strong or Close Match."""
+        return self.bench_match is not None and self.bench_match.match_type != "no_match"
+
     def focus_role_from_bench(self) -> bool:
-        """Whether a Bench Member fills the Focus Role: a Strong Match, or a Close Match the
-        user chose to assign and train."""
-        match = self.bench_match
-        if match is None:
-            return False
-        return match.match_type == "strong_match" or (
-            match.match_type == "close_match" and self.close_match_decision == "assign_and_train"
-        )
+        """Whether a Bench Member fills the Focus Role: the user assigned the Strong or Close
+        Match."""
+        return self.has_bench_member_match() and self.bench_member_decision == "assign"
+
+    def skipped_bench_member(self) -> bool:
+        """Whether the user passed over a matched Bench Member to look at Candidates."""
+        return self.has_bench_member_match() and self.bench_member_decision == "look_at_candidates"
 
     def ranked_candidate_to_interview(self) -> RankedCandidate | None:
         """The ranking entry of the Candidate chosen for the Interview, if any."""
@@ -240,11 +244,9 @@ class Run(BaseModel):
         return self
 
     @model_validator(mode="after")
-    def close_match_decision_needs_a_close_match(self) -> Self:
-        if self.close_match_decision is not None and (
-            self.bench_match is None or self.bench_match.match_type != "close_match"
-        ):
-            raise ValueError("close_match_decision is only for a Close Match")
+    def bench_member_decision_needs_a_match(self) -> Self:
+        if self.bench_member_decision is not None and not self.has_bench_member_match():
+            raise ValueError("bench_member_decision is only for a Strong or Close Match")
         return self
 
     @model_validator(mode="after")
