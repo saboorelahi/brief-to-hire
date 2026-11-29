@@ -21,6 +21,7 @@ export const ProjectReadingView = memo(function ProjectReadingView({
 
   return (
     <StageCard
+      id="stage-project-reading"
       title="What the project needs"
       subtitle={reading.summary}
       state={completed ? "completed" : "active"}
@@ -51,7 +52,7 @@ export const ProjectReadingView = memo(function ProjectReadingView({
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="font-semibold text-ink">Technology decision</span>
           {technology.status === "chosen" ? (
-            <Badge tone="emerald">Chosen by client: {technology.chosen_technology}</Badge>
+            <Badge tone="emerald">Technology chosen: {technology.chosen_technology}</Badge>
           ) : (
             <Badge tone="petrol">Open — Tech Advisor suggests options</Badge>
           )}

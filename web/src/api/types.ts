@@ -341,6 +341,10 @@ export type SampleBrief = {
   id: string;
   title: string;
   technology: TechnologyStatus;
+  /** Product details (a project description) or technical details only (a role posting). */
+  brief_kind: "product" | "technical";
+  /** The staffing outcome the sample shows: a Bench Member, or hiring a Candidate. */
+  staffing_path: "bench" | "hiring";
   text: string;
 };
 

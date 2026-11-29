@@ -17,6 +17,10 @@ class SampleBrief(BaseModel):
     id: str
     title: str
     technology: TechnologyStatus
+    # Product details (a project description) or technical details only (a role posting).
+    brief_kind: Literal["product", "technical"]
+    # The staffing outcome the sample shows: a Bench Member, or hiring a Candidate.
+    staffing_path: Literal["bench", "hiring"]
     text: str
 
 

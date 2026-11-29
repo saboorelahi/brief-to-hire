@@ -1,4 +1,4 @@
-import { ArrowRight, Check, FileText, Play, RotateCcw, ShieldAlert } from "lucide-react";
+import { ArrowRight, Check, Code2, Compass, FileText, Play, RotateCcw, ShieldAlert } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { BRIEF_MAX_CHARS, type SampleBrief } from "../api/types";
 import { Badge, type BadgeTone, Button, StageCard } from "./ui";
@@ -44,8 +44,18 @@ type Props = {
   onSubmit: (briefText: string) => void;
 };
 
+function sampleBadge(sample: SampleBrief): string {
+  const start =
+    sample.brief_kind === "technical"
+      ? "Technical details only"
+      : sample.technology === "chosen"
+        ? "Technology chosen"
+        : "Technology open";
+  return `${start} · ${sample.staffing_path === "bench" ? "Bench path" : "Hiring path"}`;
+}
+
 function cleanSampleTitle(title: string): string {
-  return title.replace(/\s*\(technology (open|chosen)\)\s*$/i, "");
+  return title.replace(/\s*\((technology (open|chosen)|technical details only)\)\s*$/i, "");
 }
 
 export function BriefForm({
@@ -84,7 +94,7 @@ export function BriefForm({
     <StageCard
       id="stage-brief"
       title="Share the Brief"
-      subtitle="Load a sample Brief to inspect how it works, or paste your own made-up project description."
+      subtitle="Load a sample Brief to inspect how it works, or paste your own made-up Brief — starting from product details or technical details only."
       state="active"
     >
       <div className="space-y-3">
@@ -96,12 +106,13 @@ export function BriefForm({
         </div>
 
         {loadingSamples ? (
-          <div className="grid gap-3 sm:grid-cols-2" aria-hidden>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-hidden>
+            <div className="h-[92px] animate-pulse rounded-xl bg-canvas motion-reduce:animate-none" />
             <div className="h-[92px] animate-pulse rounded-xl bg-canvas motion-reduce:animate-none" />
             <div className="h-[92px] animate-pulse rounded-xl bg-canvas motion-reduce:animate-none" />
           </div>
         ) : samples.length > 0 ? (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {samples.map((sample) => {
               const selected = selectedSampleId === sample.id;
               return (
@@ -131,10 +142,8 @@ export function BriefForm({
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge tone={sample.technology === "chosen" ? "emerald" : "petrol"}>
-                        {sample.technology === "chosen"
-                          ? "Technology chosen · Bench path"
-                          : "Technology open · Hiring path"}
+                      <Badge tone={sample.staffing_path === "bench" ? "emerald" : "petrol"}>
+                        {sampleBadge(sample)}
                       </Badge>
                     </div>
                   </button>
@@ -185,7 +194,7 @@ export function BriefForm({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label htmlFor="brief" className="text-sm font-semibold text-ink">
-            Client Brief
+            Your Brief
           </label>
           <div className="flex items-center gap-3">
             {text.length > 0 && (
@@ -209,6 +218,29 @@ export function BriefForm({
           </div>
         </div>
 
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          <div className="rounded-xl bg-canvas px-3.5 py-2.5">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+              <Compass className="size-3.5 shrink-0 text-petrol" aria-hidden />
+              <span>Start from product details</span>
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+              Describe what needs to be built, who will use it, and any timeline — leave technology
+              open or name it.
+            </p>
+          </div>
+          <div className="rounded-xl bg-canvas px-3.5 py-2.5">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+              <Code2 className="size-3.5 shrink-0 text-petrol" aria-hidden />
+              <span>Start from technical details only</span>
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+              Paste a technical role posting, required skills, or chosen technologies directly — no
+              product details needed.
+            </p>
+          </div>
+        </div>
+
         <textarea
           id="brief"
           required
@@ -219,7 +251,7 @@ export function BriefForm({
           }}
           rows={8}
           maxLength={BRIEF_MAX_CHARS}
-          placeholder="Describe what the client wants built, who will use it, the timeline, and any technology the client has already chosen…"
+          placeholder="Paste product details (what needs to be built, who will use it, timeline) or technical details only (a role posting, required skills, and chosen technologies)…"
           className="w-full rounded-xl border border-control-border/90 bg-paper p-4 text-sm leading-relaxed text-ink placeholder:text-ink-muted/80 transition-colors focus:border-petrol"
         />
 
@@ -242,8 +274,8 @@ export function BriefForm({
 
         <NoticeBar tone="neutral" icon={<ShieldAlert className="size-4 text-ink-muted" aria-hidden />}>
           <span className="text-xs text-ink-secondary">
-            <strong className="font-semibold text-ink">Demo data only:</strong> use made-up project
-            details and avoid real client names, company data, or personal information.
+            <strong className="font-semibold text-ink">Demo data only:</strong> use made-up product
+            or technical details and avoid real client names, company data, or personal information.
           </span>
         </NoticeBar>
       </form>

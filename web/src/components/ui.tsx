@@ -1,5 +1,12 @@
 import { ChevronDown, CircleCheck } from "lucide-react";
-import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+} from "react";
 
 /** Product logo mark. */
 export function BrandMark({ className = "size-8" }: { className?: string }) {
@@ -93,6 +100,16 @@ export function Badge({
 
 export type StageState = "active" | "gate" | "completed";
 
+/**
+ * A request from outside to open or close finished stages: the stepper opens one step's
+ * stages, and Expand all / Collapse all opens or closes every one. Each request is a new
+ * object, so repeating the same request applies it again.
+ */
+export type StageRequest = { open: boolean; stageIds: string[] | "all" };
+
+const StageRequestContext = createContext<StageRequest | null>(null);
+export const StageRequestProvider = StageRequestContext.Provider;
+
 type StageCardProps = {
   id?: string;
   title: string;
@@ -129,6 +146,15 @@ export function StageCard({
   useEffect(() => {
     setExpanded(!collapsible);
   }, [collapsible]);
+
+  const request = useContext(StageRequestContext);
+  useEffect(() => {
+    if (!request || !collapsible) return;
+    if (request.stageIds === "all" || (id !== undefined && request.stageIds.includes(id))) {
+      setExpanded(request.open);
+    }
+    // Only a new request applies: a stage that finishes later collapses as usual (effect above).
+  }, [request]);
 
   if (collapsible && !expanded) {
     return (

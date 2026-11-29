@@ -50,7 +50,7 @@ function subtitle(picked: TechnologyOption | null, ownOption: OwnTechnologyOptio
   }
   if (ownOption?.edited_from) return `You edited ${ownOption.edited_from} into ${ownOption.name}.`;
   if (ownOption) return `You chose your own option: ${ownOption.name}.`;
-  return "The client left the technology open. Ask the Tech Advisor up to three questions, then pick an option, edit one, or write your own.";
+  return "The Brief leaves the technology open. Ask the Tech Advisor up to three questions, then pick an option, edit one, or write your own.";
 }
 
 /** Move focus to an option's Edit button, or to its card when the button is disabled. */

@@ -5,7 +5,7 @@ Turns a client's project description into a technology plan, a staffed role and 
 ## Project
 
 **Brief**:
-The client's project description given to the app, typed in or chosen from the samples.
+What the user gives the app to staff from: a client's project description (product details), or technical details only, such as a role posting or a list of skills and technologies. Typed in, or chosen from the samples.
 _Avoid_: Project description, requirements, spec
 
 **Technology Plan**:

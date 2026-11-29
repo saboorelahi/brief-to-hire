@@ -13,7 +13,13 @@ from pydantic_ai import Agent
 
 from api.agents.project_reader import ProjectReading
 from api.llm_call import call_agent
-from api.prompt_blocks import brief_block, concerns_block, data_block, user_text_block
+from api.prompt_blocks import (
+    TECHNICAL_ONLY_BRIEF,
+    brief_block,
+    concerns_block,
+    data_block,
+    user_text_block,
+)
 
 MODEL_ENV_VAR = "TECH_ADVISOR_MODEL"
 # Most words in an option's name, not counting '+'.
@@ -204,6 +210,14 @@ different technology; say plainly if the choice can't do part of the job.
 """
 
 
+# For a Brief with only technical details, in both kinds of check.
+_CHECK_TECHNICAL_ONLY = """\
+For a Brief with only technical details, check that the technologies fit together and suit
+the role. Give risks about the technology and the people for it (for example skills that are
+hard to find), never about unknown product scope or features.
+"""
+
+
 _CHECK_OWN_OPTION_INSTRUCTIONS = """\
 The user wrote their own technology option, or edited one of your suggestions, and wants to
 plan with it. Check it the same way: whether it can do every need the Project Reader found,
@@ -225,7 +239,7 @@ async def check_technology(
     answer = await call_agent(
         tech_advisor,
         "\n\n".join(parts),
-        task_instructions=instructions,
+        task_instructions="\n".join([TECHNICAL_ONLY_BRIEF, instructions, _CHECK_TECHNICAL_ONLY]),
         output_type=TechnologyCheckAnswer,
         model_env_var=MODEL_ENV_VAR,
     )
@@ -234,7 +248,7 @@ async def check_technology(
 
 def describe_technology_check(check: TechnologyCheck) -> str:
     """One side-panel line with the verdict and the risks themselves."""
-    whose = "your option" if check.user_option else "the client's choice"
+    whose = "your option" if check.user_option else "the chosen technology"
     verdict = "it makes sense" if check.makes_sense else "it has concerns"
     risks = "; ".join(risk.strip().rstrip(".") for risk in check.risks)
     return f"Checked {whose} ({check.technology}): {verdict}. Risks: {risks}."
@@ -305,6 +319,10 @@ or chosen by the client and checked by you (staff the roles to handle its risks)
 - a rough duration to a first release, consistent with any timeline in the Brief;
 - the Focus Role: the single most important role to staff first, with a one-sentence reason.
 Keep the team realistic for the project's size.
+
+For a Brief with only technical details, plan the role it describes: usually that one role
+(more roles or people only when the Brief asks for them), and it is the Focus Role. If the
+Brief gives no timeline, use a typical first engagement of about 3 months.
 """
 
 
@@ -322,7 +340,7 @@ async def build_technology_plan(
     technology_plan = await call_agent(
         tech_advisor,
         prompt,
-        task_instructions=_TECHNOLOGY_PLAN_INSTRUCTIONS,
+        task_instructions=TECHNICAL_ONLY_BRIEF + "\n" + _TECHNOLOGY_PLAN_INSTRUCTIONS,
         output_type=TechnologyPlan,
         model_env_var=MODEL_ENV_VAR,
         retries=2,  # room to fix a Focus Role that isn't one of the roles
@@ -368,7 +386,9 @@ async def revise_technology_plan(
     fixed_plan = await call_agent(
         tech_advisor,
         prompt,
-        task_instructions=_TECHNOLOGY_PLAN_INSTRUCTIONS + "\n" + _REVISE_INSTRUCTIONS,
+        task_instructions="\n".join(
+            [TECHNICAL_ONLY_BRIEF, _TECHNOLOGY_PLAN_INSTRUCTIONS, _REVISE_INSTRUCTIONS]
+        ),
         output_type=TechnologyPlan,
         model_env_var=MODEL_ENV_VAR,
         retries=2,  # room to fix a Focus Role that isn't one of the roles

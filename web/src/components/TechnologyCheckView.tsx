@@ -15,11 +15,12 @@ export const TechnologyCheckView = memo(function TechnologyCheckView({
 }: Props) {
   return (
     <StageCard
+      id="stage-tech-check"
       title="Technology check"
       subtitle={
         check.user_option
           ? "You edited or wrote your own option, so the Tech Advisor checked it before planning."
-          : "The client chose the technology, so the Tech Advisor checked it instead of suggesting options."
+          : "The Brief names the technology, so the Tech Advisor checked it instead of suggesting options."
       }
       state={completed ? "completed" : "active"}
       receipt={`${check.technology} · ${check.makes_sense ? "Makes sense" : "Has concerns"}`}
