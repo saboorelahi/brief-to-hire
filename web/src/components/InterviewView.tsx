@@ -1,4 +1,5 @@
-import { MessageSquareText } from "lucide-react";
+import { ArrowDown, Eye, EyeOff, MessageSquareText } from "lucide-react";
+import { useId, useState } from "react";
 import { FIT_THRESHOLD } from "../api/types";
 import type {
   InterviewDecision,
@@ -9,6 +10,7 @@ import type {
 } from "../api/types";
 import { averageScore, fitLabel } from "../interviewScores";
 import { ReviewerNotes } from "./ReviewerNotes";
+import { Badge, Button, StageCard, scrollToElement } from "./ui";
 
 type Props = {
   chosen: RankedCandidate;
@@ -28,7 +30,13 @@ type Props = {
   onEndRun: () => void;
 };
 
-const SCORE_CHOICES: InterviewScore[] = [1, 2, 3, 4, 5];
+const SCORE_CHOICES: { value: InterviewScore; label: string }[] = [
+  { value: 1, label: "1 — Weak" },
+  { value: 2, label: "2 — Below bar" },
+  { value: 3, label: "3 — Solid" },
+  { value: 4, label: "4 — Strong" },
+  { value: 5, label: "5 — Excellent" },
+];
 
 /**
  * Human Gate: the Interview. The user asks each question, compares the Candidate's answer
@@ -49,142 +57,254 @@ export function InterviewView({
   onInterviewAnother,
   onEndRun,
 }: Props) {
+  const [showSampleAnswers, setShowSampleAnswers] = useState(true);
+  const allInterviewedHintId = useId();
+
   const currentScores = scores ?? questions.questions.map(() => null);
+  const totalQuestions = questions.questions.length;
   const scoredCount = currentScores.filter((score) => score !== null).length;
-  const allScored = scoredCount === questions.questions.length;
+  const allScored = scoredCount === totalQuestions;
   const canDecide = canScore && allScored;
   const average = averageScore(currentScores);
+  const firstUnscoredIndex = currentScores.findIndex((score) => score === null);
+  const progressPct = totalQuestions > 0 ? Math.round((scoredCount / totalQuestions) * 100) : 0;
+
+  const completed = decision !== null;
+  const receipt =
+    decision === "hire"
+      ? `Hired ${chosen.candidate.name}${average !== null ? ` · ${average.toFixed(1)}/5 (${fitLabel(average)})` : ""}`
+      : decision === "end_run"
+        ? `Ended Run without hiring · Focus Role remains open`
+        : undefined;
 
   return (
-    <section className="space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold">Interview: {chosen.candidate.name}</h2>
-        <p className="text-sm text-slate-600">
-          Ask each question, compare the answer with the Sample Answer, and score it from 1
-          (weak) to 5 (excellent). The app doesn't grade answers.
-        </p>
-        <p className="mt-1 text-sm text-slate-600">
-          <span className="font-medium text-slate-900">Aimed at their weak spots: </span>
-          {questions.weak_spots.join("; ")}
-        </p>
+    <StageCard
+      id="stage-interview"
+      title={`Interview: ${chosen.candidate.name}`}
+      subtitle="Ask each question, compare the Candidate's answer with the Sample Answer, and score it from 1 (Weak) to 5 (Excellent). The app doesn't grade answers."
+      badge={!completed && canScore ? <Badge tone="gate">Human Gate</Badge> : undefined}
+      headerAction={
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => setShowSampleAnswers((prev) => !prev)}
+          aria-pressed={showSampleAnswers}
+        >
+          {showSampleAnswers ? (
+            <>
+              <EyeOff className="size-3.5" aria-hidden />
+              Hide Sample Answers
+            </>
+          ) : (
+            <>
+              <Eye className="size-3.5" aria-hidden />
+              Show Sample Answers
+            </>
+          )}
+        </Button>
+      }
+      state={completed ? "completed" : canScore ? "gate" : "active"}
+      receipt={receipt}
+    >
+      {/* Candidate Context & Scoring Progress Strip */}
+      <div className="space-y-3 rounded-lg border border-hairline bg-canvas p-4 text-sm">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <span className="font-semibold text-ink">{chosen.candidate.headline}</span>
+            <span className="text-ink-secondary">
+              {" "}
+              · <span className="tabular-nums">{chosen.candidate.years_experience} yrs</span>
+            </span>
+          </div>
+          <span className="font-mono text-xs font-medium tabular-nums text-ink-secondary">
+            {scoredCount} / {totalQuestions} scored
+          </span>
+        </div>
+
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-hairline" aria-hidden>
+          <div
+            className="h-full rounded-full bg-petrol transition-[width] duration-200 motion-reduce:transition-none"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs leading-relaxed text-ink-secondary">
+          <span>
+            <span className="font-semibold text-ink">Weak spots targeted: </span>
+            {questions.weak_spots.join("; ")}
+          </span>
+          {canScore && firstUnscoredIndex !== -1 && (
+            <button
+              type="button"
+              onClick={() =>
+                scrollToElement(
+                  document.getElementById(`interview-q-${firstUnscoredIndex}`),
+                  "center",
+                )
+              }
+              className="inline-flex shrink-0 items-center gap-1 font-medium text-petrol underline hover:text-petrol-hover"
+            >
+              Next unscored (Q{firstUnscoredIndex + 1})
+              <ArrowDown className="size-3" aria-hidden />
+            </button>
+          )}
+        </div>
       </div>
 
       <ReviewerNotes work="the interview questions" review={review} sendBack={sendBack} />
 
-      <ol className="space-y-3">
-        {questions.questions.map((question, index) => (
-          <li key={index} className="rounded-md border border-slate-200 p-3">
-            <div className="flex items-start justify-between gap-3">
-              <p className="font-medium">
-                <span className="mr-2 text-slate-400">{index + 1}.</span>
-                {question.question}
-              </p>
-              <span className="shrink-0 rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
-                {question.weak_spot}
-              </span>
-            </div>
-            <div className="mt-2 flex items-start gap-2 rounded bg-slate-50 p-2 text-sm text-slate-700">
-              <MessageSquareText className="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden />
-              <p>
-                <span className="font-medium">Sample Answer: </span>
-                {question.sample_answer}
-              </p>
-            </div>
-            <div
-              role="radiogroup"
-              aria-label={`Score for question ${index + 1}`}
-              className="mt-3 flex items-center gap-1"
-            >
-              <span className="mr-2 text-sm text-slate-600">Score</span>
-              {SCORE_CHOICES.map((choice) => {
-                const selected = currentScores[index] === choice;
-                return (
-                  <button
-                    key={choice}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    disabled={!canScore}
-                    onClick={() => onScore(index, choice)}
-                    className={`size-8 rounded-md border text-sm font-medium disabled:opacity-40 ${
-                      selected
-                        ? "border-slate-900 bg-slate-900 text-white"
-                        : "border-slate-300 bg-white hover:bg-slate-100"
-                    }`}
-                  >
-                    {choice}
-                  </button>
-                );
-              })}
-            </div>
-          </li>
-        ))}
-      </ol>
+      <ol className="space-y-3.5">
+        {questions.questions.map((question, index) => {
+          const isScored = currentScores[index] !== null;
+          const radioName = `interview-score-${chosen.candidate.id}-${index}`;
 
-      <div className="sticky bottom-0 space-y-3 rounded-md border border-slate-900 bg-white p-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="text-sm">
-            Average:{" "}
-            <span className="font-semibold">{average === null ? "–" : average.toFixed(1)}</span>{" "}
-            <span className="text-slate-600">
-              ({scoredCount} of {questions.questions.length} scored)
-            </span>
-          </span>
-          {allScored && average !== null && (
-            <span
-              className={`rounded px-2 py-0.5 text-xs font-medium ${
-                average >= FIT_THRESHOLD ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"
+          return (
+            <li
+              key={index}
+              id={`interview-q-${index}`}
+              className={`scroll-mt-36 rounded-lg border p-4 transition-colors ${
+                isScored ? "border-hairline bg-canvas/55" : "border-hairline bg-paper"
               }`}
             >
-              {fitLabel(average)}
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <h3 className="min-w-0 flex-1 text-[15px] font-medium leading-snug text-ink">
+                  <span className="mr-2 font-mono text-xs font-semibold tabular-nums text-ink-muted">
+                    Q{index + 1}
+                  </span>
+                  {question.question}
+                </h3>
+                <Badge tone="neutral" className="shrink-0">
+                  {question.weak_spot}
+                </Badge>
+              </div>
+
+              {showSampleAnswers && (
+                <div className="mt-3 flex items-start gap-2.5 rounded-lg bg-rail/75 p-3 text-sm leading-relaxed text-ink-secondary">
+                  <MessageSquareText
+                    className="mt-0.5 size-4 shrink-0 text-ink-muted"
+                    aria-hidden
+                  />
+                  <p className="max-w-[68ch]">
+                    <span className="font-semibold text-ink">Sample Answer: </span>
+                    {question.sample_answer}
+                  </p>
+                </div>
+              )}
+
+              <fieldset className="mt-3.5 border-t border-hairline/80 pt-3">
+                <legend className="sr-only">Score for question {index + 1} (1 Weak to 5 Excellent)</legend>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-medium text-ink-muted">1 Weak</span>
+                  <div className="flex items-center gap-1.5">
+                    {SCORE_CHOICES.map((choice) => {
+                      const selected = currentScores[index] === choice.value;
+                      return (
+                        <label key={choice.value} className="relative">
+                          <input
+                            type="radio"
+                            name={radioName}
+                            value={choice.value}
+                            checked={selected}
+                            disabled={!canScore}
+                            aria-label={choice.label}
+                            onChange={() => onScore(index, choice.value)}
+                            className="peer sr-only"
+                          />
+                          <span
+                            className={`flex min-h-11 min-w-11 items-center justify-center rounded-lg border font-mono text-sm font-medium tabular-nums transition-colors duration-150 sm:min-h-9 sm:min-w-9 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-petrol ${
+                              !canScore ? "cursor-not-allowed opacity-45" : "cursor-pointer"
+                            } ${
+                              selected
+                                ? "border-obsidian bg-obsidian text-paper"
+                                : "border-control-border bg-paper text-ink hover:border-petrol hover:bg-petrol-subtle/50"
+                            }`}
+                          >
+                            {choice.value}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <span className="text-xs font-medium text-ink-muted">5 Excellent</span>
+                </div>
+              </fieldset>
+            </li>
+          );
+        })}
+      </ol>
+
+      {/* Sticky only while actively scoring; settles cleanly once decided */}
+      <div
+        className={`space-y-3 rounded-xl border p-4 ${
+          decision === null
+            ? "sticky bottom-3 z-10 border-obsidian/80 bg-paper shadow-[0_-4px_20px_-4px_rgba(15,26,43,0.14)]"
+            : "border-hairline bg-canvas"
+        }`}
+      >
+        <div
+          aria-live="polite"
+          className="flex flex-wrap items-center justify-between gap-2"
+        >
+          <div className="flex flex-wrap items-center gap-2.5 text-sm">
+            <span className="text-ink-secondary">
+              Average:{" "}
+              <span className="font-mono text-base font-semibold tabular-nums text-ink">
+                {average === null ? "–" : average.toFixed(1)}
+              </span>{" "}
+              <span className="tabular-nums text-ink-muted">
+                ({scoredCount} of {totalQuestions} scored)
+              </span>
             </span>
-          )}
-          <span className="text-xs text-slate-500">
-            Fit means an average of {FIT_THRESHOLD} or higher. It's advice only: you decide.
+            {allScored && average !== null && (
+              <Badge tone={average >= FIT_THRESHOLD ? "emerald" : "crimson"}>
+                {fitLabel(average)}
+              </Badge>
+            )}
+          </div>
+          <span className="text-xs text-ink-muted">
+            Fit is {FIT_THRESHOLD}+ average · advice only, you decide.
           </span>
         </div>
+
         {decision === "hire" ? (
-          <p className="text-sm font-medium text-green-800">
+          <p className="text-sm font-medium text-emerald">
             You hired {chosen.candidate.name}. The Kickoff Summary is below.
           </p>
         ) : decision === "end_run" ? (
-          <p className="text-sm font-medium text-slate-800">
+          <p className="text-sm font-medium text-ink">
             You ended the Run without hiring. The Kickoff Summary below shows the Focus Role as
             still open.
           </p>
         ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={!canDecide}
-              onClick={onHire}
-              className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-40"
-            >
-              Hire {chosen.candidate.name}
-            </button>
-            <button
-              type="button"
-              disabled={!canDecide || !canInterviewAnother}
-              title={canInterviewAnother ? undefined : "Every ranked Candidate has been interviewed"}
-              onClick={onInterviewAnother}
-              className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-40"
-            >
-              Interview another Candidate
-            </button>
-            <button
-              type="button"
-              disabled={!canDecide}
-              onClick={onEndRun}
-              className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-40"
-            >
-              End the Run
-            </button>
+          <div className="space-y-2 border-t border-hairline pt-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="primary" size="sm" disabled={!canDecide} onClick={onHire}>
+                Hire {chosen.candidate.name}
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!canDecide || !canInterviewAnother}
+                aria-describedby={!canInterviewAnother ? allInterviewedHintId : undefined}
+                onClick={onInterviewAnother}
+              >
+                Interview another Candidate
+              </Button>
+              <Button variant="quiet" size="sm" disabled={!canDecide} onClick={onEndRun}>
+                End the Run
+              </Button>
+            </div>
             {canScore && !allScored && (
-              <span className="text-xs text-slate-500">Score every answer to decide.</span>
+              <p className="text-xs text-ink-muted">Score every answer to unlock hiring decisions.</p>
+            )}
+            {!canInterviewAnother && (
+              <p id={allInterviewedHintId} className="text-xs text-ink-muted">
+                Every ranked Candidate has been interviewed.
+              </p>
             )}
           </div>
         )}
       </div>
-    </section>
+    </StageCard>
   );
 }

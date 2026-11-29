@@ -66,6 +66,7 @@ from tests import builders as make
             "at least 1 character",
         ),
         ("technology_options", {"own_option": {"name": "  "}}, "at least 1 character"),
+        ("project_reading", {"brief": {"text": "   \n\t  "}}, "at least 1 character"),
         (
             "bench_match",
             {"picked_option": None},

@@ -1,4 +1,6 @@
+import { CircleAlert } from "lucide-react";
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Button } from "./ui";
 
 type Props = { children: ReactNode };
 type State = { crashed: boolean };
@@ -21,19 +23,23 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (!this.state.crashed) return this.props.children;
     return (
-      <div className="mx-auto max-w-xl p-6 text-slate-900">
-        <h1 className="text-xl font-semibold">Brief-to-Hire</h1>
-        <div role="alert" className="mt-4 rounded-md bg-red-50 p-4 text-sm text-red-800">
-          Something went wrong on this page, and this Run can't continue. Sorry about that.
+      <main className="mx-auto flex min-h-screen max-w-lg items-center px-4 py-12">
+        <div className="w-full space-y-4 rounded-xl border border-hairline bg-paper p-6">
+          <h1 className="text-lg font-semibold tracking-[-0.02em] text-ink">Brief-to-Hire</h1>
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-lg border border-crimson-border bg-crimson-subtle p-4 text-sm text-crimson"
+          >
+            <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <span>
+              Something went wrong on this page, and this Run can't continue. Sorry about that.
+            </span>
+          </div>
+          <Button variant="primary" onClick={() => window.location.reload()}>
+            New Run
+          </Button>
         </div>
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className="mt-4 rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700"
-        >
-          New Run
-        </button>
-      </div>
+      </main>
     );
   }
 }

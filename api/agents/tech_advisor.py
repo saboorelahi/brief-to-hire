@@ -60,6 +60,14 @@ class TechnologyOptions(BaseModel):
         min_length=2, max_length=3, description="2 or 3 clearly different options."
     )
 
+    @model_validator(mode="after")
+    def unique_names(self) -> Self:
+        # The name identifies an option: picking it, editing it and the Kickoff Summary.
+        names = [option.name for option in self.options]
+        if len(set(names)) != len(names):
+            raise ValueError(f"Each option name must be unique: {names}")
+        return self
+
 
 _OPTIONS_INSTRUCTIONS = """\
 The client has not chosen the technology. Suggest 2 or 3 clearly different, realistic

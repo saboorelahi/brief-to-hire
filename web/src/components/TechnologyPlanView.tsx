@@ -1,6 +1,7 @@
-import { CircleCheck, Star, UserPlus } from "lucide-react";
+import { CircleCheck, Star, Undo2, UserPlus } from "lucide-react";
 import type { TechnologyPlan, TechnologyPlanReview } from "../api/types";
 import { ReviewerNotes } from "./ReviewerNotes";
+import { Badge, Button, StageCard } from "./ui";
 
 type Props = {
   plan: TechnologyPlan;
@@ -11,6 +12,8 @@ type Props = {
   chosenRole: string | null;
   canChooseRole: boolean;
   onChooseRole: (title: string) => void;
+  canChangeTechnology?: boolean;
+  onChangeTechnology?: () => void;
 };
 
 /**
@@ -25,96 +28,199 @@ export function TechnologyPlanView({
   chosenRole,
   canChooseRole,
   onChooseRole,
+  canChangeTechnology = false,
+  onChangeTechnology,
 }: Props) {
   const recommended = plan.focus_role;
+  const completed = chosenRole !== null;
 
   return (
-    <section className="space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold">Technology Plan</h2>
-        <p className="text-sm text-slate-600">
+    <StageCard
+      id="stage-tech-plan"
+      title="Technology Plan"
+      subtitle={
+        <span className="tabular-nums">
           {plan.technology} · {plan.duration}, {plan.team_size}{" "}
           {plan.team_size === 1 ? "person" : "people"}
+        </span>
+      }
+      badge={!completed && canChooseRole ? <Badge tone="gate">Human Gate</Badge> : undefined}
+      headerAction={
+        canChangeTechnology && onChangeTechnology ? (
+          <Button variant="secondary" size="sm" onClick={onChangeTechnology}>
+            <Undo2 className="size-3.5" aria-hidden />
+            Change technology
+          </Button>
+        ) : undefined
+      }
+      state={completed ? "completed" : canChooseRole ? "gate" : "active"}
+      receipt={
+        chosenRole
+          ? `${plan.technology} · Focus Role: ${chosenRole}`
+          : undefined
+      }
+    >
+      <div className="rounded-lg border border-petrol-border bg-petrol-subtle p-4 text-petrol">
+        <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+          <Star className="size-4 shrink-0" aria-hidden />
+          <span>Recommended Focus Role: {recommended}</span>
+        </div>
+        <p className="mt-1.5 max-w-[68ch] text-sm leading-relaxed text-petrol/90">
+          {plan.focus_role_reason}
         </p>
       </div>
 
-      <div className="rounded-md border border-slate-900 bg-slate-50 p-3">
-        <div className="flex items-center gap-2 font-medium">
-          <Star className="size-4" aria-hidden /> Recommended Focus Role: {recommended}
-        </div>
-        <p className="mt-1 text-sm text-slate-700">{plan.focus_role_reason}</p>
+      {/* Desktop semantic table */}
+      <div className="hidden overflow-x-auto rounded-lg border border-hairline md:block">
+        <table className="w-full border-collapse text-left text-sm">
+          <caption className="sr-only">
+            Roles proposed in the Technology Plan and action to select the Focus Role to staff
+          </caption>
+          <thead className="border-b border-hairline bg-canvas text-xs font-semibold uppercase tracking-[0.04em] text-ink-muted">
+            <tr>
+              <th scope="col" className="px-4 py-2.5">
+                Role
+              </th>
+              <th scope="col" className="px-3 py-2.5 text-right">
+                People
+              </th>
+              <th scope="col" className="px-3 py-2.5">
+                Skills
+              </th>
+              <th scope="col" className="px-3 py-2.5">
+                Works on
+              </th>
+              <th scope="col" className="px-4 py-2.5 text-right">
+                <span className="sr-only">Staff</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-hairline bg-paper">
+            {plan.roles.map((role) => {
+              const isChosen = role.title === chosenRole;
+              const isRecommended = role.title === recommended;
+              return (
+                <tr
+                  key={role.title}
+                  className={`align-top transition-colors ${
+                    isChosen
+                      ? "bg-petrol-subtle/35"
+                      : chosenRole
+                        ? "bg-canvas/70"
+                        : "hover:bg-canvas/60"
+                  }`}
+                >
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className={isChosen ? "font-semibold text-ink" : "font-medium text-ink"}>
+                        {role.title}
+                      </span>
+                      {isRecommended && <Badge tone="petrol">Recommended</Badge>}
+                    </div>
+                  </td>
+                  <td className="px-3 py-3 text-right font-mono tabular-nums text-ink-secondary">
+                    {role.count}
+                  </td>
+                  <td className="px-3 py-3 text-ink-secondary">{role.skills.join(", ")}</td>
+                  <td className="px-3 py-3 text-ink-secondary">{role.covers_needs.join(", ")}</td>
+                  <td className="px-4 py-3 text-right">
+                    {isChosen ? (
+                      <Badge tone="emerald">
+                        <CircleCheck className="size-3.5" aria-hidden />
+                        Staffing this role
+                      </Badge>
+                    ) : (
+                      chosenRole === null && (
+                        <Button
+                          variant={isRecommended ? "primary" : "secondary"}
+                          size="sm"
+                          onClick={() => onChooseRole(role.title)}
+                          disabled={!canChooseRole}
+                          aria-label={`Staff ${role.title}`}
+                          className="whitespace-nowrap"
+                        >
+                          <UserPlus className="size-3.5" aria-hidden />
+                          Staff this role
+                        </Button>
+                      )
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
 
-      <table className="w-full text-left text-sm">
-        <thead className="text-slate-500">
-          <tr>
-            <th className="py-1 pr-3 font-medium">Role</th>
-            <th className="py-1 pr-3 font-medium">People</th>
-            <th className="py-1 pr-3 font-medium">Skills</th>
-            <th className="py-1 pr-3 font-medium">Works on</th>
-            <th className="py-1 font-medium">
-              <span className="sr-only">Staff</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {plan.roles.map((role, index) => {
-            const isChosen = role.title === chosenRole;
-            const isRecommended = role.title === recommended;
-            return (
-              <tr
-                key={index}
-                className={`border-t border-slate-200 align-top ${
-                  chosenRole && !isChosen ? "text-slate-500" : ""
-                }`}
-              >
-                <td className={`py-2 pr-3 ${isChosen ? "font-semibold" : ""}`}>
-                  {role.title}
-                  {isRecommended && (
-                    <span className="ml-1 rounded bg-slate-900 px-1.5 py-0.5 text-xs font-medium text-white">
-                      Recommended
-                    </span>
-                  )}
-                </td>
-                <td className="py-2 pr-3">{role.count}</td>
-                <td className="py-2 pr-3 text-slate-700">{role.skills.join(", ")}</td>
-                <td className="py-2 pr-3 text-slate-700">{role.covers_needs.join(", ")}</td>
-                <td className="py-2 text-right">
-                  {isChosen ? (
-                    <span className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-slate-900">
-                      <CircleCheck className="size-4" aria-hidden /> Staffing this role
-                    </span>
-                  ) : (
-                    chosenRole === null && (
-                      <button
-                        type="button"
-                        onClick={() => onChooseRole(role.title)}
-                        disabled={!canChooseRole}
-                        aria-label={`Staff ${role.title}`}
-                        className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium disabled:opacity-40 ${
-                          isRecommended
-                            ? "bg-slate-900 text-white hover:bg-slate-700"
-                            : "border border-slate-300 hover:bg-slate-50"
-                        }`}
-                      >
-                        <UserPlus className="size-3.5" aria-hidden /> Staff this role
-                      </button>
-                    )
-                  )}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      {/* Mobile stacked role cards (zero horizontal overflow at 390px) */}
+      <ul className="space-y-3 md:hidden">
+        {plan.roles.map((role) => {
+          const isChosen = role.title === chosenRole;
+          const isRecommended = role.title === recommended;
+          return (
+            <li
+              key={role.title}
+              className={`space-y-2.5 rounded-lg border p-4 text-sm ${
+                isChosen
+                  ? "border-petrol bg-petrol-subtle/35"
+                  : chosenRole
+                    ? "border-hairline bg-canvas"
+                    : "border-hairline bg-paper"
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <h3 className="font-semibold text-ink">{role.title}</h3>
+                  {isRecommended && <Badge tone="petrol">Recommended</Badge>}
+                </div>
+                <span className="font-mono text-xs tabular-nums text-ink-muted">
+                  {role.count} {role.count === 1 ? "person" : "people"}
+                </span>
+              </div>
+              <div className="text-xs leading-relaxed text-ink-secondary">
+                <span className="font-semibold text-ink">Skills: </span>
+                {role.skills.join(", ")}
+              </div>
+              <div className="text-xs leading-relaxed text-ink-secondary">
+                <span className="font-semibold text-ink">Works on: </span>
+                {role.covers_needs.join(", ")}
+              </div>
+              {isChosen ? (
+                <div className="pt-1">
+                  <Badge tone="emerald">
+                    <CircleCheck className="size-3.5" aria-hidden />
+                    Staffing this role
+                  </Badge>
+                </div>
+              ) : (
+                chosenRole === null && (
+                  <div className="pt-1">
+                    <Button
+                      variant={isRecommended ? "primary" : "secondary"}
+                      size="sm"
+                      onClick={() => onChooseRole(role.title)}
+                      disabled={!canChooseRole}
+                      aria-label={`Staff ${role.title}`}
+                      className="w-full"
+                    >
+                      <UserPlus className="size-3.5" aria-hidden />
+                      Staff this role
+                    </Button>
+                  </div>
+                )
+              )}
+            </li>
+          );
+        })}
+      </ul>
 
       <ReviewerNotes work="the Technology Plan" review={review} sendBack={sendBack} />
 
-      <p className="text-xs text-slate-500">
+      <p className="text-xs leading-relaxed text-ink-muted">
         {chosenRole
           ? `This Run staffs ${chosenRole} (the Focus Role). The other roles are listed as still to be staffed.`
-          : "Pick the role to staff: the Bench, the Candidates and the Interview are all for that role. The Tech Advisor's recommendation is marked."}
+          : "Pick the role to staff: choosing a Focus Role locks the technology choice and searches your internal Bench for that role."}
       </p>
-    </section>
+    </StageCard>
   );
 }
