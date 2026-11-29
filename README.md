@@ -83,7 +83,7 @@ The route through a Run is not fixed. Agents' results decide it, and people make
 | Whether the Technology Plan or the interview questions are good enough, or goes back to be fixed | Reviewer |
 | Bench path or hiring path | Bench Matcher's result, then your decision on any match |
 | Whether a Placeholder Candidate is needed | Candidate Finder |
-| Technology, the role to staff, assigning a colleague, which Candidate to interview, interview scores, hire or not | You, at a Human Gate |
+| Technology, the role to staff, assigning a colleague, which Candidate to interview, asking for different questions, interview scores, hire or not | You, at a Human Gate |
 
 ### How the agents check each other
 

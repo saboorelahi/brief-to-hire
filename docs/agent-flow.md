@@ -4,7 +4,7 @@ This diagram shows every agent, every handoff and every point where the app wait
 
 - **Rectangles** are agents.
 - **Hexagons** are **Human Gates**: the Run stops and waits for your decision.
-- **Dashed arrows** are detours that happen only sometimes: a follow-up question, a question about the options, changing the technology, or the Reviewer sending work back to be fixed (at most once each).
+- **Dashed arrows** are detours that happen only sometimes: a follow-up question, a question about the options, changing the technology, asking the Interviewer for different questions (then checked by the Reviewer), or the Reviewer sending work back to be fixed (at most once each).
 
 ```mermaid
 flowchart TD
@@ -36,6 +36,7 @@ flowchart TD
     IV --> R2["Reviewer<br/>checks the questions"]
     R2 -.->|"sent back once"| IV
     R2 --> GI{{"Interview: score each answer 1–5,<br/>then hire, interview another Candidate,<br/>or end the Run"}}
+    GI -.->|"ask for different questions (once)"| IV
     GI -->|"interview another"| GC
     GI -->|"hire"| KS
     GI -->|"end the Run"| KS(["Kickoff Summary"])
