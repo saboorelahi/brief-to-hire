@@ -24,6 +24,16 @@ Built for Company Agent-A-Thon 2026
 | **Built to stay up** | Every model call has a time limit and turns any failure into a clear message. A budget guard and capped review loops keep a Run from breaking or looping. [More](#stays-up-when-things-go-wrong) |
 | **Sample data only** | Every person, client and resume is made up, and no keys are in the repo. [More](#sample-data-and-secrets) |
 
+## In action
+
+**Human Gate & live Agent activity** — a Run paused at the Candidates gate (ranked on skills alone, without names or locations) while the side panel shows tool searches, handoffs and the Reviewer's `3/3` Technology Plan checklist:
+
+![Brief-to-Hire Candidates Human Gate and live Agent activity side panel](docs/screenshots/workflow-human-gate.png)
+
+**One-page Kickoff Summary** — every completed Run finishes with a single shareable brief (Focus Role, staffing outcome, technology and timeline, team roster, onboarding and risk notes) ready to copy as Markdown or save as PDF:
+
+![Brief-to-Hire Kickoff Summary and completed Agent activity side panel](docs/screenshots/kickoff-summary.png)
+
 ## The problem
 
 When a software services company wins a project, someone has to turn the client's description into a technology plan, work out which roles the project needs, check whether anyone already in the company is free to take them, and hire for whatever is left. That usually means days of back-and-forth between delivery, engineering and hiring.
