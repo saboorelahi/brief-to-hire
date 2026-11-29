@@ -63,39 +63,15 @@ The last step, the **Kickoff Summary**, is plain code rather than an agent: it p
 
 ## How the agents work together
 
-The diagram shows every agent, every handoff and every point where the app waits for you.
+**Diagram:** [docs/agent-flow.md](docs/agent-flow.md) shows every agent, every handoff and every point where the app waits for you.
 
-- **Rectangles** are agents.
-- **Hexagons** are **Human Gates**: the Run stops and waits for your decision.
-- **Dashed arrows** are the Reviewer sending work back to be fixed (at most once each).
+In short (agents in **bold**, *your decisions* in italics):
 
-```mermaid
-flowchart TD
-    A(["Brief"]) --> PR["Project Reader<br/>needs, skills, technology chosen or open"]
-    PR -.->|"Brief too thin"| G0{{"Answer one follow-up question"}}
-    G0 --> PR
-    PR -->|"technology open"| TO["Tech Advisor<br/>suggests 2–3 options"]
-    TO --> G1{{"Ask up to 3 questions,<br/>then pick, edit or write an option"}}
-    G1 --> TP
-    PR -->|"technology chosen"| TP["Tech Advisor<br/>checks the technology, proposes roles<br/>and size, and recommends the Focus Role"]
-    TP --> R1["Reviewer<br/>checks the Technology Plan"]
-    R1 -.->|"sent back once"| TP
-    R1 --> GR{{"Pick the role to staff<br/>(the Focus Role)"}}
-    GR --> BM["Bench Matcher<br/>searches the Bench"]
-    BM -->|"Strong or Close Match"| G2{{"Assign (and train, for a Close Match),<br/>or look at Candidates instead?"}}
-    G2 -->|"assign"| KS
-    G2 -->|"look at Candidates"| CF
-    BM -->|"No Match"| CF["Candidate Finder<br/>searches and ranks Candidates<br/>(Placeholder Candidate if none fit)"]
-    CF --> GC{{"Pick a Candidate to interview"}}
-    GC --> IV["Interviewer<br/>10 questions with Sample Answers"]
-    IV --> R2["Reviewer<br/>checks the questions"]
-    R2 -.->|"sent back once"| IV
-    R2 --> G3{{"Interview: score each answer 1–5"}}
-    G3 --> G4{{"Hire, interview another Candidate,<br/>or end the Run?"}}
-    G4 -->|"interview another"| GC
-    G4 -->|"hire"| KS
-    G4 -->|"end the Run"| KS(["Kickoff Summary"])
-```
+> Brief → **Project Reader** → **Tech Advisor** → **Reviewer** → *pick the role to staff* → **Bench Matcher** →
+> - a Strong or Close Match → *assign the Bench Member* → Kickoff Summary (or *look at Candidates instead*), or
+> - No Match → **Candidate Finder** → *pick a Candidate* → **Interviewer** → **Reviewer** → *interview, then hire, interview another or end the Run* → Kickoff Summary
+
+The Reviewer can send the Technology Plan or the interview questions back once to be fixed.
 
 ### Who decides what
 
