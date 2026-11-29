@@ -7,6 +7,8 @@ type Props = {
   review: Review | null;
   /** The failed check that sent the work back once, if it was. */
   sendBack: Review | null;
+  /** The work is checked only once (questions changed as the user asked): concerns are carried. */
+  carried?: boolean;
 };
 
 /** One failed checklist item as text, for the side panel and the notes below checked work. */
@@ -19,7 +21,7 @@ function concerns(review: Review): string[] {
 }
 
 /** Under checked work: whether the Reviewer sent it back once, and any concerns still open. */
-export function ReviewerNotes({ work, review, sendBack }: Props) {
+export function ReviewerNotes({ work, review, sendBack, carried = false }: Props) {
   const open = review ? concerns(review) : [];
   if (!sendBack && open.length === 0) return null;
 
@@ -41,7 +43,9 @@ export function ReviewerNotes({ work, review, sendBack }: Props) {
             <span className="font-semibold">
               {sendBack
                 ? "Still open after the fix, so carried into the Kickoff Summary: "
-                : "The Reviewer flagged: "}
+                : carried
+                  ? `The Reviewer flagged ${work}, carried into the Kickoff Summary: `
+                  : "The Reviewer flagged: "}
             </span>
             {open.join(" ")}
           </div>

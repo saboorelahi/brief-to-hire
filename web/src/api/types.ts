@@ -123,6 +123,20 @@ export type InterviewQuestions = {
   questions: InterviewQuestion[];
 };
 
+/** api/agents/interviewer.py: QUESTION_CHANGE_MAX_CHARS, the longest question-change note. */
+export const QUESTION_CHANGE_MAX_CHARS = 300;
+
+/**
+ * Human Gate: the user asked the Interviewer, in their own words, to change the questions for
+ * this Candidate before scoring. At most once per Candidate.
+ */
+export type QuestionChange = {
+  /** Empty: a different set of questions on the same weak spots. */
+  note: string;
+  /** Set once the Interviewer has rewritten the questions; the Reviewer then checks them. */
+  applied: boolean;
+};
+
 /** api/sample_data.py */
 export type Skill = {
   name: string;
@@ -283,6 +297,9 @@ export type Run = {
   interview_questions_review: InterviewQuestionsReview | null;
   /** The Reviewer's failed check that sent the questions back, at most once. */
   interview_questions_send_back: InterviewQuestionsReview | null;
+  /** Human Gate: the user asked for different questions, at most once per Candidate;
+   * cleared with the Interview. */
+  question_change: QuestionChange | null;
   /** Human Gate: the user's score for each question, in question order (null: not scored). */
   interview_scores: (InterviewScore | null)[] | null;
   /** Human Gate: what the user decided after the Interview. */

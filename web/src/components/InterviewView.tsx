@@ -1,11 +1,12 @@
-import { ArrowDown, Eye, EyeOff, MessageSquareText } from "lucide-react";
+import { ArrowDown, Eye, EyeOff, MessageSquareText, PencilLine } from "lucide-react";
 import { useId, useState } from "react";
-import { FIT_THRESHOLD } from "../api/types";
+import { FIT_THRESHOLD, QUESTION_CHANGE_MAX_CHARS } from "../api/types";
 import type {
   InterviewDecision,
   InterviewQuestions,
   InterviewQuestionsReview,
   InterviewScore,
+  QuestionChange,
   RankedCandidate,
 } from "../api/types";
 import { averageScore, fitLabel } from "../interviewScores";
@@ -18,6 +19,9 @@ type Props = {
   review: InterviewQuestionsReview | null;
   /** The Reviewer's failed check that sent the questions back once, if it did. */
   sendBack: InterviewQuestionsReview | null;
+  /** The user's one request for different questions for this Candidate, if made. */
+  questionChange: QuestionChange | null;
+  onChangeQuestions: (note: string) => void;
   scores: (InterviewScore | null)[] | null;
   canScore: boolean;
   onScore: (questionIndex: number, score: InterviewScore) => void;
@@ -48,6 +52,8 @@ export function InterviewView({
   questions,
   review,
   sendBack,
+  questionChange,
+  onChangeQuestions,
   scores,
   canScore,
   onScore,
@@ -69,6 +75,7 @@ export function InterviewView({
   const firstUnscoredIndex = currentScores.findIndex((score) => score === null);
   const progressPct = totalQuestions > 0 ? Math.round((scoredCount / totalQuestions) * 100) : 0;
 
+  const changed = questionChange?.applied ?? false;
   const completed = decision !== null;
   const receipt =
     decision === "hire"
@@ -151,7 +158,25 @@ export function InterviewView({
         </div>
       </div>
 
-      <ReviewerNotes work="the interview questions" review={review} sendBack={sendBack} />
+      {changed ? (
+        // Changed questions are checked once: any concern goes to the Kickoff Summary.
+        <ReviewerNotes work="the changed questions" review={review} sendBack={null} carried />
+      ) : (
+        <ReviewerNotes work="the interview questions" review={review} sendBack={sendBack} />
+      )}
+
+      {questionChange ? (
+        <p className="flex items-start gap-2 text-sm text-ink-secondary">
+          <PencilLine className="mt-0.5 size-4 shrink-0 text-ink-muted" aria-hidden />
+          <span>
+            <span className="font-semibold text-ink">You asked for: </span>
+            {questionChange.note || "different questions on the same weak spots"}
+          </span>
+        </p>
+      ) : (
+        canScore &&
+        scoredCount === 0 && <ChangeQuestionsBar onChangeQuestions={onChangeQuestions} />
+      )}
 
       <ol className="space-y-3.5">
         {questions.questions.map((question, index) => {
@@ -306,5 +331,39 @@ export function InterviewView({
         )}
       </div>
     </StageCard>
+  );
+}
+
+/**
+ * Before scoring: ask the Interviewer once, in the user's own words, for different questions.
+ * The note may be empty: then it means a different set on the same weak spots.
+ */
+function ChangeQuestionsBar({ onChangeQuestions }: { onChangeQuestions: (note: string) => void }) {
+  const [note, setNote] = useState("");
+  const inputId = useId();
+
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2 rounded-lg border border-hairline bg-canvas p-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onChangeQuestions(note.trim());
+      }}
+    >
+      <label htmlFor={inputId} className="shrink-0 text-sm font-semibold text-ink">
+        Change the questions
+      </label>
+      <input
+        id={inputId}
+        value={note}
+        onChange={(event) => setNote(event.target.value)}
+        maxLength={QUESTION_CHANGE_MAX_CHARS}
+        placeholder='Optional, once: e.g. "harder", "more on system design", "fewer theory questions"'
+        className="min-h-10 min-w-[min(100%,16rem)] flex-1 rounded-lg border border-control-border bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted/80 focus:border-petrol"
+      />
+      <Button type="submit" variant="secondary" size="sm">
+        Ask the Interviewer
+      </Button>
+    </form>
   );
 }

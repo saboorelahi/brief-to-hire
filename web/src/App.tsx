@@ -232,6 +232,14 @@ export default function App() {
     dispatch({ type: "scored", questionIndex, score });
   }
 
+  /**
+   * Interview Human Gate, before scoring: ask the Interviewer once, in the user's own words, to
+   * change this Candidate's questions. The Reviewer checks the new set, then the Run is back here.
+   */
+  function changeQuestions(note: string) {
+    if (state.run) continueRun({ ...state.run, question_change: { note, applied: false } });
+  }
+
   /** Interview Human Gate: Hire sends the Run back to write the Kickoff Summary. */
   function hire() {
     if (state.run) continueRun({ ...state.run, interview_decision: "hire" });
@@ -588,6 +596,8 @@ export default function App() {
                         questions={run.interview_questions}
                         review={run.interview_questions_review}
                         sendBack={run.interview_questions_send_back}
+                        questionChange={run.question_change}
+                        onChangeQuestions={changeQuestions}
                         scores={run.interview_scores}
                         canScore={status === "stopped" && humanGate?.kind === "interview"}
                         onScore={scoreAnswer}
