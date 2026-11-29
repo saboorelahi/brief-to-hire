@@ -1,6 +1,6 @@
 # Brief-to-Hire
 
-Turns a client's project description into a technology plan, a staffed role and a kickoff summary, staffing from SSI's own people before hiring outside.
+Turns a client's project description into a technology plan, a staffed role and a kickoff summary, staffing from the company's own people before hiring outside.
 
 ## Project
 
@@ -31,7 +31,7 @@ _Avoid_: Report, knowledge summary, handover
 ## People
 
 **Bench**:
-The SSI people who are currently free to join a new project.
+The company's own people who are currently free to join a new project.
 _Avoid_: Available people, our own people, internal pool
 
 **Bench Member**:

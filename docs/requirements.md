@@ -4,11 +4,11 @@
 
 From a Brief to a ready team, powered by a team of AI agents.
 
-Author: Saboor Elahi · Event: SSI Agent-A-Thon 2026 · Last updated: 30 November 2026
+Author: Saboor Elahi · Event: Company Agent-A-Thon 2026 · Last updated: 30 November 2026
 
 ## 1. The problem and the idea
 
-When a software services company like SSI wins a new project, turning the client's description into the right technology plan and the right team takes time and effort. Staffing from people already available in the company (the Bench) first, and hiring only for the gaps, saves both time and cost.
+When a software services company wins a new project, turning the client's description into the right technology plan and the right team takes time and effort. Staffing from people already available in the company (the Bench) first, and hiring only for the gaps, saves both time and cost.
 
 Brief-to-Hire does this work with several AI agents, each with its own job, that hand work to one another and check each other's results, so a Brief (a project description, or just a role's technical details) becomes a staffed role and a Kickoff Summary in minutes instead of days.
 
@@ -26,7 +26,7 @@ The Technology Plan lists every role the project needs, but a Run staffs only th
 |---|---|
 | **What goes in** | A Brief: product details (a client's project description) or technical details only (a role posting, or a list of skills and technologies). Typed in, or picked from the samples. |
 | **What comes out** | A Technology Plan, the Focus Role filled by a Bench Member or a hired Candidate (or marked open), and a one-page Kickoff Summary. |
-| **Who it helps** | Project, delivery and hiring teams at a services company like SSI. |
+| **Who it helps** | Project, delivery and hiring teams at a software services company. |
 | **Speed** | Every agent step shows its progress live and finishes in about 30 seconds or less. The rest of a Run moves at the user's pace. |
 
 ## 4. How it flows
@@ -50,12 +50,13 @@ flowchart TD
     G2 -->|"assign"| KS
     G2 -->|"look at Candidates"| CF
     BM -->|"No Match"| CF["Candidate Finder<br/>searches and ranks Candidates<br/>(Placeholder Candidate if none fit)"]
-    CF --> IV["Interviewer<br/>10 questions with Sample Answers"]
+    CF --> GC{{"Pick a Candidate to interview"}}
+    GC --> IV["Interviewer<br/>10 questions with Sample Answers"]
     IV --> R2["Reviewer<br/>checks the questions"]
     R2 -.->|"sent back"| IV
     R2 --> G3{{"Interview: score each answer 1–5"}}
     G3 --> G4{{"Hire, interview another Candidate,<br/>or end the Run?"}}
-    G4 -->|"interview another"| IV
+    G4 -->|"interview another"| GC
     G4 -->|"hire"| KS
     G4 -->|"end the Run"| KS(["Kickoff Summary"])
 ```
@@ -105,6 +106,7 @@ flowchart TD
 - The app holds about 10 made-up Candidate profiles across common role types (frontend, backend, full-stack, mobile, data/ML, DevOps, QA). There is no resume upload.
 - The Candidate Finder searches them with a tool and ranks them only on skills and fit, showing one strength and one risk for each. Names and other personal details are not used for ranking.
 - If no Candidate fits the Focus Role, the Candidate Finder writes one **Placeholder Candidate** for it, labelled: "Placeholder: no Candidate in the sample pool fits this role. In practice, applicants would apply against this role."
+- The user then picks which ranked Candidate to interview (a Human Gate).
 
 ### 5.6 Interview and decide
 

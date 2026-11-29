@@ -2,12 +2,12 @@
 
 Multi-agent app that turns a client project brief into a technology plan, a staffed role and a kickoff summary. Requirements: `docs/requirements.md` is the source of truth for the product flow, agents, tech stack and build order; update it when requirements change. `Brief-to-Hire-Requirements.pdf` is the original and is not kept up to date.
 
-## Hackathon rules (SSI Agent-A-Thon 2026)
+## Hackathon rules (Company Agent-A-Thon 2026)
 
 Breaking any of these can disqualify the entry. Deadline: Mon 30 Nov 2026, 2:00 PM PKT.
 
 - **Secrets:** the LiteLLM key and base URL live only in `.env` locally (listed in `.gitignore`) and in the host's environment variables. Never write them into code, tests, docs or commits.
-- **Data:** sample or made-up data only. No real client, customer, personal or internal SSI data, including in fixtures and sample resumes.
+- **Data:** sample or made-up data only. No real client, customer, personal or internal company data, including in fixtures and sample resumes.
 - **Public:** the repo is public on GitHub and must match the live app. The live app works on a public URL with no login.
 - **Agentic:** multiple agents with distinct roles that hand work to each other and check each other. The UI shows each agent's steps.
 - **LLM budget:** $25 total, no refill, and it must also cover judging. Limit is 60 requests a minute. Use `claude-sonnet-5-5` for reasoning and the Haiku model for quick steps. Tests use a fake model and never make live calls.
