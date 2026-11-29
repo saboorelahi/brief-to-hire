@@ -222,10 +222,8 @@ def next_step(run: Run) -> NextStep | HumanGate | None:
                 f"{chosen.candidate.name}'s weak spots",
             ),
         )
-    change = run.question_change
-    changed = change is not None and change.applied
     if run.interview_questions_review is None:
-        if changed:
+        if run.questions_changed:
             reason = "to check the changed questions"
         elif run.interview_questions_send_back is not None:
             reason = "to check the fixed interview questions"
@@ -236,7 +234,7 @@ def next_step(run: Run) -> NextStep | HumanGate | None:
     if (
         run.interview_questions_review.failed_items()
         and run.interview_questions_send_back is None
-        and change is None
+        and not run.questions_changed
     ):
         return NextStep(
             "revise_interview_questions",
@@ -246,7 +244,8 @@ def next_step(run: Run) -> NextStep | HumanGate | None:
                 failed_items=run.interview_questions_review.failed_items(),
             ),
         )
-    if change is not None and not change.applied:
+    change = run.question_change_to_apply()
+    if change is not None:
         reason = (
             f"to change the questions as you asked: {change.note}"
             if change.note
@@ -292,18 +291,15 @@ def human_gate(run: Run) -> HumanGate | None:
 # The router only sends work here once the fields they read are set.
 
 
-def _checklist_event(
-    title: str, fixed_title: str, review: Review, send_back: Review | None
-) -> ChecklistEvent:
-    """The Reviewer's checklist for the side panel. A re-check after a send-back gets the fixed
-    title; if it still fails, its concerns are carried, not sent back again."""
-    if send_back is None:
-        return ChecklistEvent(agent="Reviewer", title=title, items=review.items)
+def _checklist_event(title: str, review: Review, *, last_check: bool) -> ChecklistEvent:
+    """The Reviewer's checklist for the side panel. A last check (a re-check after a send-back,
+    or the check of questions changed as the user asked) is never sent back: if it fails, its
+    concerns are carried into the Kickoff Summary."""
     return ChecklistEvent(
         agent="Reviewer",
-        title=fixed_title,
+        title=title,
         items=review.items,
-        concerns_carried=bool(review.failed_items()),
+        concerns_carried=last_check and bool(review.failed_items()),
     )
 
 
@@ -378,14 +374,9 @@ async def review_technology_plan_node(run: Run) -> dict[str, Any]:
     review = await review_technology_plan(
         run.brief_for_agents(), run.project_reading, choice, run.technology_plan
     )
-    get_stream_writer()(
-        _checklist_event(
-            "Technology Plan checklist",
-            "Fixed Technology Plan checklist",
-            review,
-            run.technology_plan_send_back,
-        )
-    )
+    sent_back = run.technology_plan_send_back is not None
+    title = "Fixed Technology Plan checklist" if sent_back else "Technology Plan checklist"
+    get_stream_writer()(_checklist_event(title, review, last_check=sent_back))
     return {"technology_plan_review": review}
 
 
@@ -459,23 +450,16 @@ async def review_interview_questions_node(run: Run) -> dict[str, Any]:
     chosen = run.ranked_candidate_to_interview()
     assert chosen is not None
     review = await review_interview_questions(plan, chosen, run.interview_questions)
-    change = run.question_change
-    if change is not None and change.applied:
+    sent_back = run.interview_questions_send_back is not None
+    if run.questions_changed:
         # The user's change is checked once; a failed item is carried, not sent back.
-        event = ChecklistEvent(
-            agent="Reviewer",
-            title="Changed interview questions checklist",
-            items=review.items,
-            concerns_carried=bool(review.failed_items()),
-        )
+        title = "Changed interview questions checklist"
+    elif sent_back:
+        title = "Fixed interview questions checklist"
     else:
-        event = _checklist_event(
-            "Interview questions checklist",
-            "Fixed interview questions checklist",
-            review,
-            run.interview_questions_send_back,
-        )
-    get_stream_writer()(event)
+        title = "Interview questions checklist"
+    last_check = run.questions_changed or sent_back
+    get_stream_writer()(_checklist_event(title, review, last_check=last_check))
     return {"interview_questions_review": review}
 
 
@@ -485,8 +469,8 @@ async def revise_interview_questions_node(run: Run) -> dict[str, Any]:
     assert run.interview_questions_review is not None
     chosen = run.ranked_candidate_to_interview()
     assert chosen is not None
-    change = run.question_change
-    if change is not None and not change.applied:
+    change = run.question_change_to_apply()
+    if change is not None:
         questions = await revise_interview_questions(plan, chosen, run.interview_questions, change)
         get_stream_writer()(
             StepEvent(
@@ -499,7 +483,7 @@ async def revise_interview_questions_node(run: Run) -> dict[str, Any]:
         return {
             "interview_questions": questions,
             "interview_questions_review": None,
-            "question_change": change.model_copy(update={"applied": True}),
+            "questions_changed": True,
         }
     review = run.interview_questions_review
     questions = await revise_interview_questions(

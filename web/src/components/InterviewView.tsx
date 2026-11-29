@@ -21,6 +21,8 @@ type Props = {
   sendBack: InterviewQuestionsReview | null;
   /** The user's one request for different questions for this Candidate, if made. */
   questionChange: QuestionChange | null;
+  /** Whether the Interviewer has changed the questions as the user asked. */
+  questionsChanged: boolean;
   onChangeQuestions: (note: string) => void;
   scores: (InterviewScore | null)[] | null;
   canScore: boolean;
@@ -53,6 +55,7 @@ export function InterviewView({
   review,
   sendBack,
   questionChange,
+  questionsChanged,
   onChangeQuestions,
   scores,
   canScore,
@@ -75,7 +78,6 @@ export function InterviewView({
   const firstUnscoredIndex = currentScores.findIndex((score) => score === null);
   const progressPct = totalQuestions > 0 ? Math.round((scoredCount / totalQuestions) * 100) : 0;
 
-  const changed = questionChange?.applied ?? false;
   const completed = decision !== null;
   const receipt =
     decision === "hire"
@@ -158,7 +160,7 @@ export function InterviewView({
         </div>
       </div>
 
-      {changed ? (
+      {questionsChanged ? (
         // Changed questions are checked once: any concern goes to the Kickoff Summary.
         <ReviewerNotes work="the changed questions" review={review} sendBack={null} carried />
       ) : (
@@ -337,6 +339,9 @@ export function InterviewView({
 /**
  * Before scoring: ask the Interviewer once, in the user's own words, for different questions.
  * The note may be empty: then it means a different set on the same weak spots.
+ *
+ * One row: the text box and the button. On a phone the button wraps under the text box, so
+ * the bar is at most two lines; the label is for screen readers, the placeholder says it.
  */
 function ChangeQuestionsBar({ onChangeQuestions }: { onChangeQuestions: (note: string) => void }) {
   const [note, setNote] = useState("");
@@ -350,16 +355,16 @@ function ChangeQuestionsBar({ onChangeQuestions }: { onChangeQuestions: (note: s
         onChangeQuestions(note.trim());
       }}
     >
-      <label htmlFor={inputId} className="shrink-0 text-sm font-semibold text-ink">
-        Change the questions
+      <label htmlFor={inputId} className="sr-only">
+        Change the questions (optional, once for this Candidate)
       </label>
       <input
         id={inputId}
         value={note}
         onChange={(event) => setNote(event.target.value)}
         maxLength={QUESTION_CHANGE_MAX_CHARS}
-        placeholder='Optional, once: e.g. "harder", "more on system design", "fewer theory questions"'
-        className="min-h-10 min-w-[min(100%,16rem)] flex-1 rounded-lg border border-control-border bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted/80 focus:border-petrol"
+        placeholder='Change the questions? e.g. "harder", "more on system design", "fewer theory questions"'
+        className="min-h-10 min-w-0 flex-1 basis-60 rounded-lg border border-control-border bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted/80 focus:border-petrol"
       />
       <Button type="submit" variant="secondary" size="sm">
         Ask the Interviewer

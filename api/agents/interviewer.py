@@ -71,14 +71,13 @@ QUESTION_CHANGE_MAX_CHARS = 300
 
 class QuestionChange(BaseModel):
     """Human Gate: the user asked the Interviewer, in their own words, to change the questions
-    for this Candidate before scoring. At most once per Candidate."""
+    for this Candidate before scoring. At most once per Candidate: the Run records that the
+    questions were changed (Run.questions_changed), so a second request is never applied."""
 
     # Empty: a different set of questions on the same weak spots.
     note: Annotated[
         str, StringConstraints(strip_whitespace=True, max_length=QUESTION_CHANGE_MAX_CHARS)
     ] = ""
-    # Set once the Interviewer has rewritten the questions; the Reviewer then checks them.
-    applied: bool = False
 
 
 def skill_gaps(focus_skills: list[str], candidate: Candidate) -> list[str]:
@@ -157,17 +156,17 @@ async def revise_interview_questions(
     technology_plan: TechnologyPlan,
     chosen: RankedCandidate,
     questions: InterviewQuestions,
-    reason: list[str] | QuestionChange,
+    concerns_or_change: list[str] | QuestionChange,
 ) -> InterviewQuestions:
     """Task: rewrite the questions, either to resolve the concerns the Reviewer sent them back
     with, or as the user asked at the Interview (a QuestionChange)."""
-    if isinstance(reason, QuestionChange):
+    if isinstance(concerns_or_change, QuestionChange):
         request = "The person running the Interview asked:\n" + user_text_block(
-            "interviewer_request", reason.note
+            "interviewer_request", concerns_or_change.note
         )
         instructions = _CHANGE_INSTRUCTIONS
     else:
-        request, instructions = concerns_block(reason), _REVISE_INSTRUCTIONS
+        request, instructions = concerns_block(concerns_or_change), _REVISE_INSTRUCTIONS
     prompt = "\n\n".join(
         [interview_prompt(technology_plan, chosen), data_block("interview", questions), request]
     )

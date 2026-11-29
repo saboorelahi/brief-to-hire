@@ -237,7 +237,7 @@ export default function App() {
    * change this Candidate's questions. The Reviewer checks the new set, then the Run is back here.
    */
   function changeQuestions(note: string) {
-    if (state.run) continueRun({ ...state.run, question_change: { note, applied: false } });
+    if (state.run) continueRun({ ...state.run, question_change: { note } });
   }
 
   /** Interview Human Gate: Hire sends the Run back to write the Kickoff Summary. */
@@ -597,6 +597,7 @@ export default function App() {
                         review={run.interview_questions_review}
                         sendBack={run.interview_questions_send_back}
                         questionChange={run.question_change}
+                        questionsChanged={run.questions_changed}
                         onChangeQuestions={changeQuestions}
                         scores={run.interview_scores}
                         canScore={status === "stopped" && humanGate?.kind === "interview"}

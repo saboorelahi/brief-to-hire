@@ -337,21 +337,33 @@ def test_an_empty_note_asks_for_different_questions_on_the_same_weak_spots() -> 
     assert "same weak spots" in _handoff(step).reason
 
 
+APPLIED: dict[str, object] = {"question_change": {"note": "Harder"}, "questions_changed": True}
+
+
 def test_the_changed_questions_go_to_the_reviewer() -> None:
-    applied = {"note": "Harder", "applied": True}
-    run = make.run_until("interview_questions", question_change=applied)
+    run = make.run_until("interview_questions", **APPLIED)
     step = _goes_to(run, "review_interview_questions")
     assert _handoff(step) == HandoffEvent(to="Reviewer", reason="to check the changed questions")
 
 
 def test_checked_changed_questions_wait_for_the_interview_even_if_they_fail() -> None:
-    applied = {"note": "Harder", "applied": True}
-    passed = make.run_until("interview_questions_review", question_change=applied)
+    passed = make.run_until("interview_questions_review", **APPLIED)
     assert next_step(passed) == INTERVIEW
     # One change, one check: a failed item is carried, not sent back.
     failed = make.run_until(
         "interview_questions_review",
         interview_questions_review=make.questions_review(True, False, True),
-        question_change=applied,
+        **APPLIED,
     )
     assert next_step(failed) == INTERVIEW
+
+
+def test_a_second_question_change_for_the_same_candidate_is_ignored() -> None:
+    # The changed set was checked; the browser then sends a fresh request, as if it were the
+    # first. The server keeps its own record of the change, so the questions stay as they are.
+    run = make.run_until(
+        "interview_questions_review",
+        questions_changed=True,
+        question_change={"note": "Even harder"},
+    )
+    assert next_step(run) == INTERVIEW

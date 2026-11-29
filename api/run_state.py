@@ -95,6 +95,10 @@ class Run(BaseModel):
     # Human Gate: the user asked the Interviewer to change this Candidate's questions, before
     # scoring. At most once per Candidate: cleared with the Interview.
     question_change: QuestionChange | None = None
+    # Set by the server once the Interviewer has changed the questions as asked; the Reviewer
+    # then checks the new set. It stays set when the browser sends a new question_change, so a
+    # second request for the same Candidate is never applied. Cleared with the Interview.
+    questions_changed: bool = False
     # Human Gate: the user's score for each question, in question order (None: not scored).
     interview_scores: list[InterviewScore | None] | None = None
     interview_decision: InterviewDecision | None = None
@@ -154,6 +158,11 @@ class Run(BaseModel):
         if self.candidate_to_interview is None:
             return None
         return self.ranked_candidate(self.candidate_to_interview)
+
+    def question_change_to_apply(self) -> QuestionChange | None:
+        """The user's request for different questions, while the Interviewer hasn't applied
+        it. None once the questions were changed: one change per Candidate."""
+        return None if self.questions_changed else self.question_change
 
     def ranked_candidate(self, candidate_id: str) -> RankedCandidate | None:
         return next(
@@ -282,12 +291,13 @@ class Run(BaseModel):
 
     @model_validator(mode="after")
     def question_change_before_scoring(self) -> Self:
-        change = self.question_change
-        if change is None:
+        if self.question_change is None:
+            if self.questions_changed:
+                raise ValueError("questions_changed needs the question change it applied")
             return self
         if self.interview_questions is None or self.candidate_to_interview is None:
             raise ValueError("a question change is for the current Interview")
-        if change.applied:
+        if self.question_change_to_apply() is None:
             return self
         review = self.interview_questions_review
         check_settled = review is not None and (

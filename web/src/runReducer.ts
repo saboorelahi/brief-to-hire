@@ -69,6 +69,7 @@ export function newRun(brief: Brief): Run {
     interview_questions_review: null,
     interview_questions_send_back: null,
     question_change: null,
+    questions_changed: false,
     interview_scores: null,
     interview_decision: null,
     kickoff_summary: null,
@@ -130,6 +131,7 @@ export function withInterviewFinished(run: Run): Run | null {
     interview_questions_review: null,
     interview_questions_send_back: null,
     question_change: null,
+    questions_changed: false,
     interview_scores: null,
     interview_decision: null,
   };

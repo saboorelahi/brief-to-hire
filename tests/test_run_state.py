@@ -112,9 +112,16 @@ from tests import builders as make
             "ranked_candidates",
             {
                 "earlier_interviews": [make.finished_interview(make.CANDIDATE_IDS[0])],
-                "question_change": {"note": "Harder", "applied": True},
+                "question_change": {"note": "Harder"},
+                "questions_changed": True,
             },
             "for the current Interview",
+        ),
+        (
+            # The server's record of a change goes with the request it applied.
+            "interview_questions_review",
+            {"questions_changed": True},
+            "needs the question change it applied",
         ),
         (
             "interview_questions",

@@ -128,13 +128,11 @@ export const QUESTION_CHANGE_MAX_CHARS = 300;
 
 /**
  * Human Gate: the user asked the Interviewer, in their own words, to change the questions for
- * this Candidate before scoring. At most once per Candidate.
+ * this Candidate before scoring. At most once per Candidate (see Run.questions_changed).
  */
 export type QuestionChange = {
   /** Empty: a different set of questions on the same weak spots. */
   note: string;
-  /** Set once the Interviewer has rewritten the questions; the Reviewer then checks them. */
-  applied: boolean;
 };
 
 /** api/sample_data.py */
@@ -300,6 +298,9 @@ export type Run = {
   /** Human Gate: the user asked for different questions, at most once per Candidate;
    * cleared with the Interview. */
   question_change: QuestionChange | null;
+  /** Set by the server once the Interviewer has changed the questions as asked; a second
+   * request for the same Candidate is never applied. Cleared with the Interview. */
+  questions_changed: boolean;
   /** Human Gate: the user's score for each question, in question order (null: not scored). */
   interview_scores: (InterviewScore | null)[] | null;
   /** Human Gate: what the user decided after the Interview. */

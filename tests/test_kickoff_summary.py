@@ -145,7 +145,8 @@ def test_a_concern_about_the_changed_questions_is_a_risk_note() -> None:
         # Sent back once earlier, then changed as the user asked: the concern is the new set's.
         interview_questions_send_back=make.questions_review(False),
         interview_questions_review=make.questions_review(True, False),
-        question_change={"note": "Harder", "applied": True},
+        question_change={"note": "Harder"},
+        questions_changed=True,
         interview_decision="hire",
     )
     summary = build_kickoff_summary(run)

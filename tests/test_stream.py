@@ -205,7 +205,8 @@ def test_a_question_change_is_rewritten_checked_once_and_back_at_the_interview(
     assert len(reviews) == 1  # one change, one check: never sent back
     last = events[-1]
     assert last["human_gate"]["kind"] == "interview"
-    assert last["run"]["question_change"] == {"note": "Harder", "applied": True}
+    assert last["run"]["question_change"] == {"note": "Harder"}
+    assert last["run"]["questions_changed"] is True
 
 
 def test_every_staffing_agent_works_on_the_role_the_user_chose(
