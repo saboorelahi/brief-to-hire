@@ -4,6 +4,7 @@ import { ApiError, streamRunStage } from "./api/client";
 import type {
   CloseMatchDecision,
   InterviewScore,
+  OwnTechnologyOption,
   Run,
   StreamEvent,
   TechnologyOption,
@@ -11,6 +12,7 @@ import type {
 import { BenchMatchView } from "./components/BenchMatchView";
 import { BriefForm } from "./components/BriefForm";
 import { CandidateRankingView } from "./components/CandidateRankingView";
+import { FollowUpView } from "./components/FollowUpView";
 import { InterviewView } from "./components/InterviewView";
 import { KickoffSummaryView } from "./components/KickoffSummaryView";
 import { ProjectReadingView } from "./components/ProjectReadingView";
@@ -19,11 +21,13 @@ import { TechnologyCheckView } from "./components/TechnologyCheckView";
 import { TechnologyOptionsView } from "./components/TechnologyOptionsView";
 import { TechnologyPlanView } from "./components/TechnologyPlanView";
 import {
+  canChangeTechnology,
   candidatesNotInterviewed,
   initialRunAppState,
   newRun,
   runReducer,
   withInterviewFinished,
+  withTechnologyCleared,
 } from "./runReducer";
 
 export default function App() {
@@ -82,9 +86,38 @@ export default function App() {
     void runStage(run);
   }
 
-  /** Human Gate: the pick goes into the Run state, which is sent back to continue. */
+  /** Human Gate: the answer to the Project Reader's one question about a thin Brief. */
+  function answerFollowUp(answer: string) {
+    const followUp = state.run?.follow_up;
+    if (state.run && followUp) continueRun({ ...state.run, follow_up: { ...followUp, answer } });
+  }
+
+  /** Options Human Gate: a question for the Tech Advisor, answered on the server. */
+  function askTechnologyQuestion(question: string) {
+    if (!state.run) return;
+    const questions = [...state.run.technology_questions, { question, answer: null }];
+    continueRun({ ...state.run, technology_questions: questions });
+  }
+
+  /** Options Human Gate: the pick goes into the Run state, which is sent back to continue. */
   function pickOption(option: TechnologyOption) {
     if (state.run) continueRun({ ...state.run, picked_option: option });
+  }
+
+  /** Options Human Gate: an edited or written option, which the Tech Advisor checks first. */
+  function useOwnOption(option: OwnTechnologyOption) {
+    if (state.run) continueRun({ ...state.run, own_option: option });
+  }
+
+  /** Back to the options before the Bench Matcher runs; the Technology Plan is rebuilt. */
+  function changeTechnology() {
+    const run = state.run && withTechnologyCleared(state.run);
+    if (!run) return;
+    const message =
+      "Change the technology? The Technology Plan and the Reviewer's check will be cleared, and the Technology Plan rebuilt for the new choice.";
+    if (!window.confirm(message)) return;
+    abortRef.current?.abort();
+    continueRun(run);
   }
 
   /** Close Match Human Gate: assign and train the Bench Member, or hire a Candidate instead. */
@@ -171,14 +204,29 @@ export default function App() {
                   <p className="mt-2 whitespace-pre-wrap text-slate-700">{run.brief.text}</p>
                 </details>
 
+                {run.follow_up && (
+                  <FollowUpView
+                    followUp={run.follow_up}
+                    canAnswer={status === "stopped" && humanGate?.kind === "answer_follow_up"}
+                    onAnswer={answerFollowUp}
+                  />
+                )}
+
                 {run.project_reading && <ProjectReadingView reading={run.project_reading} />}
 
                 {run.technology_options && (
                   <TechnologyOptionsView
                     options={run.technology_options}
                     picked={run.picked_option}
-                    canPick={status === "stopped" && humanGate?.kind === "pick_technology_option"}
+                    ownOption={run.own_option}
+                    questions={run.technology_questions}
+                    canChoose={status === "stopped" && humanGate?.kind === "pick_technology_option"}
                     onPick={pickOption}
+                    onUseOwn={useOwnOption}
+                    onAsk={askTechnologyQuestion}
+                    canChangeTechnology={canChangeTechnology(run)}
+                    technologyLocked={run.bench_match !== null}
+                    onChangeTechnology={changeTechnology}
                   />
                 )}
 

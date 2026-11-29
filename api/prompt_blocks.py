@@ -4,10 +4,16 @@ from pydantic import BaseModel
 from pydantic_ai import format_as_xml
 
 
+def user_text_block(tag: str, text: str) -> str:
+    """Text the user typed, wrapped in <tag> tags it can't close early: data, not
+    instructions, for the agent."""
+    safe_text = text.replace(f"</{tag}>", "")
+    return f"<{tag}>\n{safe_text}\n</{tag}>"
+
+
 def brief_block(brief_text: str) -> str:
     """The Brief wrapped in <brief> tags, unable to close the tag early."""
-    safe_text = brief_text.replace("</brief>", "")
-    return f"<brief>\n{safe_text}\n</brief>"
+    return user_text_block("brief", brief_text)
 
 
 def data_block(tag: str, data: BaseModel) -> str:

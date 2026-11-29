@@ -49,9 +49,12 @@ export const initialRunAppState: RunAppState = {
 export function newRun(brief: Brief): Run {
   return {
     brief,
+    follow_up: null,
     project_reading: null,
     technology_options: null,
+    technology_questions: [],
     picked_option: null,
+    own_option: null,
     technology_check: null,
     technology_plan: null,
     technology_plan_review: null,
@@ -75,6 +78,30 @@ export function candidatesNotInterviewed(run: Run): RankedCandidate[] {
   const interviewed = new Set(run.earlier_interviews.map((earlier) => earlier.candidate_id));
   if (run.candidate_to_interview) interviewed.add(run.candidate_to_interview);
   return (run.ranked_candidates ?? []).filter((entry) => !interviewed.has(entry.candidate.id));
+}
+
+/**
+ * Change technology: back to the options, with the choice, the Technology Plan and the
+ * Reviewer's check cleared. Null once the Bench Matcher has run (then only a New Run can
+ * change the technology) or when there are no options to go back to.
+ */
+export function withTechnologyCleared(run: Run): Run | null {
+  if (run.bench_match !== null || run.technology_options === null) return null;
+  return {
+    ...run,
+    picked_option: null,
+    own_option: null,
+    technology_check: null,
+    technology_plan: null,
+    technology_plan_review: null,
+    technology_plan_send_back: null,
+  };
+}
+
+/** Whether "Change technology" is offered: a technology is chosen and can still be cleared. */
+export function canChangeTechnology(run: Run): boolean {
+  const chosen = run.picked_option !== null || run.own_option !== null;
+  return chosen && withTechnologyCleared(run) !== null;
 }
 
 /**

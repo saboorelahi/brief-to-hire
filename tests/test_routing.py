@@ -7,6 +7,7 @@ the Tech Advisor questions) are not built yet.
 
 from api.events import HandoffEvent, SendBackEvent
 from api.graph import (
+    ANSWER_FOLLOW_UP,
     CHOOSE_ANOTHER_CANDIDATE,
     CHOOSE_CANDIDATE,
     DECIDE_CLOSE_MATCH,
@@ -40,6 +41,17 @@ def test_a_new_run_starts_with_the_project_reader() -> None:
     assert _handoff(step).to == "Project Reader"
 
 
+def test_a_thin_brief_waits_for_the_answer_to_one_question() -> None:
+    run = make.run(follow_up={"question": "Who will use the app?"})
+    assert next_step(run) == ANSWER_FOLLOW_UP
+
+
+def test_the_answer_goes_back_to_the_project_reader() -> None:
+    run = make.run(follow_up={"question": "Who will use the app?", "answer": "Shoppers."})
+    step = _goes_to(run, "project_reader")
+    assert "with your answer" in _handoff(step).reason
+
+
 def test_technology_open_goes_to_the_options() -> None:
     step = _goes_to(make.run(project_reading=make.reading("open")), "suggest_options")
     assert "left the technology open" in _handoff(step).reason
@@ -47,6 +59,38 @@ def test_technology_open_goes_to_the_options() -> None:
 
 def test_options_wait_for_the_user_to_pick() -> None:
     assert next_step(make.run_until("technology_options")) == PICK_TECHNOLOGY_OPTION
+
+
+def test_a_question_about_the_options_goes_to_the_tech_advisor() -> None:
+    run = make.run_until("technology_options", technology_questions=[{"question": "Cheapest?"}])
+    step = _goes_to(run, "answer_technology_question")
+    assert "your question" in _handoff(step).reason
+
+
+def test_an_answered_question_returns_to_the_options() -> None:
+    asked = [{"question": "Cheapest?", "answer": "Flutter."}]
+    assert next_step(make.run_until("technology_options", technology_questions=asked)) == (
+        PICK_TECHNOLOGY_OPTION
+    )
+
+
+def test_an_edited_or_written_option_is_checked_first() -> None:
+    own = {"name": "Vue + Laravel", "edited_from": "React Native + Node.js"}
+    step = _goes_to(make.run_until("technology_options", own_option=own), "check_technology")
+    assert "edited React Native + Node.js, to check Vue + Laravel" in _handoff(step).reason
+
+    written = make.run_until("technology_options", own_option={"name": "Vue + Laravel"})
+    assert "wrote your own option" in _handoff(_goes_to(written, "check_technology")).reason
+
+
+def test_a_checked_own_option_goes_to_the_technology_plan() -> None:
+    run = make.run_until(
+        "technology_options",
+        own_option={"name": "Vue + Laravel"},
+        technology_check=make.technology_check(),
+    )
+    step = _goes_to(run, "build_technology_plan")
+    assert "React + Node.js" in _handoff(step).reason  # the check's short name
 
 
 def test_a_picked_option_goes_to_the_technology_plan() -> None:

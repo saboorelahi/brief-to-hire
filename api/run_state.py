@@ -7,13 +7,16 @@ from pydantic import BaseModel, Field, model_validator
 from api.agents.bench_matcher import BenchMatch
 from api.agents.candidate_finder import RankedCandidate
 from api.agents.interviewer import FIT_THRESHOLD, InterviewQuestions
-from api.agents.project_reader import ProjectReading
+from api.agents.project_reader import FollowUp, ProjectReading
 from api.agents.reviewer import InterviewQuestionsReview, TechnologyPlanReview
 from api.agents.tech_advisor import (
+    MAX_TECHNOLOGY_QUESTIONS,
+    OwnTechnologyOption,
     TechnologyCheck,
     TechnologyOption,
     TechnologyOptions,
     TechnologyPlan,
+    TechnologyQuestion,
 )
 from api.kickoff_summary import KickoffSummary
 
@@ -54,11 +57,18 @@ class EarlierInterview(BaseModel):
 
 class Run(BaseModel):
     brief: Brief
+    # Human Gate: the Project Reader's one question about a thin Brief, and the answer.
+    follow_up: FollowUp | None = None
     project_reading: ProjectReading | None = None
     technology_options: TechnologyOptions | None = None
-    # Human Gate: the option the user picked (whole, so a later ticket can let them edit it).
+    # Human Gate: the user's questions about the options (at most 3); only the last may still
+    # wait for the Tech Advisor's answer.
+    technology_questions: list[TechnologyQuestion] = []
+    # Human Gate: the option the user picked as it is...
     picked_option: TechnologyOption | None = None
-    # Technology chosen by the client: the Tech Advisor's check of that choice.
+    # ...or one they edited or wrote, which the Tech Advisor checks before planning.
+    own_option: OwnTechnologyOption | None = None
+    # The Tech Advisor's check of the client's chosen technology, or of the user's own option.
     technology_check: TechnologyCheck | None = None
     technology_plan: TechnologyPlan | None = None
     technology_plan_review: TechnologyPlanReview | None = None
@@ -82,13 +92,28 @@ class Run(BaseModel):
     kickoff_summary: KickoffSummary | None = None
 
     def technology_choice(self) -> TechnologyOption | TechnologyCheck | None:
-        """The technology to plan with: the picked option when the technology was open, or
-        the checked client choice when it was chosen."""
+        """The technology to plan with: the picked option as it is, or the checked choice
+        (the client's, or the user's own option)."""
         if self.project_reading is None:
             return None
-        if self.project_reading.technology.status == "chosen":
+        if self.project_reading.technology.status == "chosen" or self.own_option is not None:
             return self.technology_check
         return self.picked_option
+
+    def brief_for_agents(self) -> str:
+        """The Brief as the agents after the Project Reader read it: with the follow-up
+        question and the user's answer, when the Brief was too thin."""
+        follow_up = self.follow_up
+        if follow_up is None or follow_up.answer is None:
+            return self.brief.text
+        return (
+            f"{self.brief.text}\n\nThe Project Reader asked: {follow_up.question}\n"
+            f"The user answered: {follow_up.answer}"
+        )
+
+    def unanswered_technology_question(self) -> TechnologyQuestion | None:
+        last = self.technology_questions[-1] if self.technology_questions else None
+        return last if last is not None and last.answer is None else None
 
     def focus_role_from_bench(self) -> bool:
         """Whether a Bench Member fills the Focus Role: a Strong Match, or a Close Match the
@@ -132,6 +157,43 @@ class Run(BaseModel):
         """Whether the Interview is labelled Fit, once every answer is scored."""
         average = self.interview_average()
         return None if average is None else average >= FIT_THRESHOLD
+
+    @model_validator(mode="after")
+    def follow_up_only_before_the_reading(self) -> Self:
+        if self.follow_up is not None and self.follow_up.answer is None and self.project_reading:
+            raise ValueError("the follow-up question must be answered before the reading")
+        return self
+
+    @model_validator(mode="after")
+    def at_most_three_questions_before_choosing(self) -> Self:
+        questions = self.technology_questions
+        if len(questions) > MAX_TECHNOLOGY_QUESTIONS:
+            raise ValueError(f"at most {MAX_TECHNOLOGY_QUESTIONS} questions about the options")
+        if any(question.answer is None for question in questions[:-1]):
+            raise ValueError("only the last question may still be waiting for its answer")
+        if questions and self.technology_options is None:
+            raise ValueError("questions are about the technology options")
+        chosen = self.picked_option is not None or self.own_option is not None
+        if self.unanswered_technology_question() is not None and chosen:
+            raise ValueError("ask questions before picking an option")
+        return self
+
+    @model_validator(mode="after")
+    def bench_search_needs_a_planned_technology(self) -> Self:
+        # Once the Bench Matcher has run, the technology can't change (only a New Run can).
+        if self.bench_match is not None and (
+            self.technology_plan is None or self.technology_choice() is None
+        ):
+            raise ValueError("the Bench is searched for a Technology Plan and its technology")
+        return self
+
+    @model_validator(mode="after")
+    def one_technology_choice(self) -> Self:
+        if self.picked_option is not None and self.own_option is not None:
+            raise ValueError("pick an option, or use your own, not both")
+        if self.own_option is not None and self.technology_options is None:
+            raise ValueError("an own option is for when the technology was left open")
+        return self
 
     @model_validator(mode="after")
     def send_back_has_concerns(self) -> Self:

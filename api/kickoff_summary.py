@@ -388,7 +388,7 @@ def build_kickoff_summary(run: "Run") -> KickoffSummary:
     if isinstance(choice, TechnologyCheck):
         if not choice.makes_sense:
             risks.append(
-                f"Tech Advisor concern about the client's choice: {_sentence(choice.assessment)}"
+                f"Tech Advisor concern about the chosen technology: {_sentence(choice.assessment)}"
             )
         label, points = "Risks of", choice.risks
     else:

@@ -8,7 +8,9 @@ from typing import Any
 
 import pytest
 from pydantic import BaseModel, ValidationError
+from pydantic_ai.messages import ModelMessage, ModelResponse, ToolCallPart
 from pydantic_ai.models import Model
+from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.models.test import TestModel
 
 from api.agents.bench_matcher import BenchMatchDecision, match_focus_role, start_date
@@ -19,7 +21,13 @@ from api.agents.candidate_finder import (
     rank_candidates,
 )
 from api.agents.interviewer import revise_interview_questions, write_interview_questions
-from api.agents.project_reader import ProjectReading, read_brief
+from api.agents.project_reader import (
+    BriefReading,
+    FollowUp,
+    ProjectReading,
+    read_brief,
+    read_brief_with_answer,
+)
 from api.agents.reviewer import (
     CheckResult,
     InterviewQuestionsReview,
@@ -28,10 +36,13 @@ from api.agents.reviewer import (
     review_technology_plan,
 )
 from api.agents.tech_advisor import (
+    OwnTechnologyOption,
     TechnologyCheck,
     TechnologyOption,
     TechnologyOptions,
     TechnologyPlan,
+    TechnologyQuestion,
+    answer_question,
     build_technology_plan,
     check_technology,
     revise_technology_plan,
@@ -56,11 +67,44 @@ def _check(note: str = "Fine.", passed: bool = True) -> dict[str, Any]:
 # --- Project Reader -------------------------------------------------------------------------
 
 
+def _capturing(output: dict[str, Any], prompts: list[str]) -> FunctionModel:
+    """A fake model that records the prompt it was given and answers with `output`."""
+
+    def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        prompts.append(str(messages[-1]))
+        tool = info.output_tools[0].name
+        return ModelResponse(parts=[ToolCallPart(tool_name=tool, args=output)])
+
+    return FunctionModel(respond)
+
+
 def test_project_reader_returns_a_project_reading(use_model: UseModel) -> None:
-    use_model(_answering(make.reading("chosen")))
+    use_model(
+        _answering({"reading": make.reading("chosen").model_dump(), "follow_up_question": None})
+    )
     reading = asyncio.run(read_brief("A made-up Brief."))
     assert isinstance(reading, ProjectReading)
     assert reading.technology.status == "chosen"
+
+
+def test_project_reader_asks_one_question_about_a_thin_brief(use_model: UseModel) -> None:
+    use_model(_answering({"reading": None, "follow_up_question": "Who will use the app?"}))
+    result = asyncio.run(read_brief("An app."))
+    assert result == FollowUp(question="Who will use the app?")
+
+
+def test_project_reader_reads_the_answer_and_cannot_ask_again(use_model: UseModel) -> None:
+    prompts: list[str] = []
+    use_model(_capturing(make.reading().model_dump(), prompts))
+    follow_up = FollowUp(question="Who will use the app?", answer="Shoppers ordering groceries.")
+    result = asyncio.run(read_brief_with_answer("An app.", follow_up))
+    assert isinstance(result, ProjectReading)  # the answer's reading has no question field
+    assert "Shoppers ordering groceries." in prompts[0]
+
+
+def test_a_first_reading_gives_the_reading_or_a_question_not_both() -> None:
+    with pytest.raises(ValidationError, match="not both"):
+        BriefReading(reading=make.reading(), follow_up_question="Who?")
 
 
 # --- Tech Advisor ---------------------------------------------------------------------------
@@ -79,12 +123,47 @@ def test_tech_advisor_tasks_return_their_typed_outputs(use_model: UseModel) -> N
     built = asyncio.run(build_technology_plan("Brief", make.reading(), make.option()))
     assert isinstance(built, TechnologyPlan) and built.team_size == 3
 
+    # The plan carries the chosen technology's short name, whatever the model wrote.
+    wordy = make.technology_plan().model_copy(
+        update={"technology": "React Native + Node.js, plus Stripe for payments"}
+    )
+    use_model(_answering(wordy))
+    checked = asyncio.run(build_technology_plan("Brief", make.reading(), make.technology_check()))
+    assert checked.technology == make.technology_check().technology
+
     fixed = asyncio.run(
         revise_technology_plan(
             "Brief", make.reading(), make.option(), make.technology_plan(), ["A concern."]
         )
     )
     assert isinstance(fixed, TechnologyPlan)
+
+
+def test_tech_advisor_answers_a_question_about_the_options(use_model: UseModel) -> None:
+    prompts: list[str] = []
+    use_model(_capturing({"answer": "Flutter is cheaper to maintain."}, prompts))
+    earlier = [TechnologyQuestion(question="Which is fastest?", answer="Flutter.")]
+    answer = asyncio.run(
+        answer_question("Brief", make.reading(), make.options(), earlier, "Which is cheaper?")
+    )
+    assert answer == "Flutter is cheaper to maintain."
+    assert "Which is cheaper?" in prompts[0] and "Which is fastest?" in prompts[0]
+
+
+def test_tech_advisor_checks_the_users_own_option(use_model: UseModel) -> None:
+    prompts: list[str] = []
+    own = OwnTechnologyOption(name="Vue + Laravel + MySQL", notes="The team knows PHP.")
+    answer = make.technology_check().model_dump(exclude={"user_option"})
+    use_model(_capturing(answer, prompts))
+    check = asyncio.run(check_technology("Brief", make.reading(), own))
+    assert isinstance(check, TechnologyCheck) and check.user_option == own
+    assert "Vue + Laravel + MySQL" in prompts[0] and "The team knows PHP." in prompts[0]
+
+    # The plan is built with the user's option and notes, labelled as theirs.
+    use_model(_capturing(make.technology_plan().model_dump(), prompts))
+    asyncio.run(build_technology_plan("Brief", make.reading(), check))
+    assert "user_option_with_check" in prompts[1] and "client_chosen" not in prompts[1]
+    assert "The team knows PHP." in prompts[1]
 
 
 def test_an_option_name_must_be_short() -> None:

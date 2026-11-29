@@ -32,6 +32,12 @@ export type ProjectReading = {
   technology: TechnologyDecision;
 };
 
+/** Human Gate: the Project Reader's one question about a thin Brief, and the user's answer. */
+export type FollowUp = {
+  question: string;
+  answer: string | null;
+};
+
 /** api/agents/tech_advisor.py */
 export type TechnologyOption = {
   name: string;
@@ -44,12 +50,31 @@ export type TechnologyOptions = {
   options: TechnologyOption[];
 };
 
-/** The Tech Advisor's check of the technology the client chose. */
+/** api/agents/tech_advisor.py: MAX_TECHNOLOGY_QUESTIONS, questions about the options per Run. */
+export const MAX_TECHNOLOGY_QUESTIONS = 3;
+
+/** A question the user asked about the options, and the Tech Advisor's answer. */
+export type TechnologyQuestion = {
+  question: string;
+  answer: string | null;
+};
+
+/** Human Gate: a technology option the user wrote, or edited from a suggested one. */
+export type OwnTechnologyOption = {
+  name: string;
+  notes: string;
+  /** The suggested option it was edited from, if any. */
+  edited_from: string | null;
+};
+
+/** The Tech Advisor's check of a chosen technology: the client's, or the user's own option. */
 export type TechnologyCheck = {
   technology: string;
   makes_sense: boolean;
   assessment: string;
   risks: string[];
+  /** The user's own option, when that is what was checked; null for the client's choice. */
+  user_option: OwnTechnologyOption | null;
 };
 
 export type PlannedRole = {
@@ -227,11 +252,17 @@ export type Brief = {
 
 export type Run = {
   brief: Brief;
+  /** Human Gate: the Project Reader's one question about a thin Brief, and the answer. */
+  follow_up: FollowUp | null;
   project_reading: ProjectReading | null;
   technology_options: TechnologyOptions | null;
-  /** Human Gate: the option the user picked. */
+  /** Human Gate: questions about the options (at most 3); only the last may be unanswered. */
+  technology_questions: TechnologyQuestion[];
+  /** Human Gate: the option the user picked as it is... */
   picked_option: TechnologyOption | null;
-  /** Technology chosen by the client: the Tech Advisor's check of that choice. */
+  /** ...or one they edited or wrote, which the Tech Advisor checks before planning. */
+  own_option: OwnTechnologyOption | null;
+  /** The Tech Advisor's check of the client's chosen technology, or of the user's option. */
   technology_check: TechnologyCheck | null;
   technology_plan: TechnologyPlan | null;
   technology_plan_review: TechnologyPlanReview | null;
@@ -278,7 +309,12 @@ export type ChecklistEvent = {
 };
 /** A point where the Run stops and waits for the user. */
 export type HumanGate = {
-  kind: "pick_technology_option" | "decide_close_match" | "choose_candidate" | "interview";
+  kind:
+    | "answer_follow_up"
+    | "pick_technology_option"
+    | "decide_close_match"
+    | "choose_candidate"
+    | "interview";
   prompt: string;
 };
 

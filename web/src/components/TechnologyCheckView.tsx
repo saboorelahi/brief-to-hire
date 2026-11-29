@@ -5,15 +5,16 @@ type Props = {
   check: TechnologyCheck;
 };
 
-/** The Tech Advisor's check of the technology the client chose: verdict, reasons and risks. */
+/** The Tech Advisor's check of a chosen technology: verdict, reasons and risks. */
 export function TechnologyCheckView({ check }: Props) {
   return (
     <section className="space-y-4">
       <div>
         <h2 className="text-lg font-semibold">Technology check</h2>
         <p className="text-sm text-slate-600">
-          The client chose the technology, so the Tech Advisor checked it instead of suggesting
-          options.
+          {check.user_option
+            ? "You edited or wrote your own option, so the Tech Advisor checked it before planning."
+            : "The client chose the technology, so the Tech Advisor checked it instead of suggesting options."}
         </p>
       </div>
 

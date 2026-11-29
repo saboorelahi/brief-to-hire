@@ -1,18 +1,19 @@
-"""Tech Advisor: suggests technology options, or checks the client's chosen technology, then
+"""Tech Advisor: suggests technology options and answers the user's questions about them, or
+checks a chosen technology (the client's, or an option the user edited or wrote), then
 builds the Technology Plan, and fixes it when the Reviewer sends it back.
 
-One agent with four tasks: `suggest_options`, `check_technology`, `build_technology_plan` and
-`revise_technology_plan`.
+One agent with five tasks: `suggest_options`, `answer_question`, `check_technology`,
+`build_technology_plan` and `revise_technology_plan`.
 """
 
-from typing import Self
+from typing import Annotated, Self
 
-from pydantic import BaseModel, Field, computed_field, model_validator
+from pydantic import BaseModel, Field, StringConstraints, computed_field, model_validator
 from pydantic_ai import Agent
 
 from api.agents.project_reader import ProjectReading
 from api.llm_call import call_agent
-from api.prompt_blocks import brief_block, concerns_block, data_block
+from api.prompt_blocks import brief_block, concerns_block, data_block, user_text_block
 
 MODEL_ENV_VAR = "TECH_ADVISOR_MODEL"
 # Most words in an option's name, not counting '+'.
@@ -85,15 +86,85 @@ def describe_options(options: TechnologyOptions) -> str:
     return f"Suggested {len(options.options)} technology options: {names}"
 
 
-# --- Task: check the client's chosen technology ---------------------------------------------
+# --- Task: answer a question about the options ----------------------------------------------
+
+# Questions the user may ask about the options in one Run.
+MAX_TECHNOLOGY_QUESTIONS = 3
+
+# Text the user typed: trimmed, and not empty.
+QuestionText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
+]
+OptionName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
 
-class TechnologyCheck(BaseModel):
-    """The Tech Advisor's check of the technology the client chose."""
+class TechnologyQuestion(BaseModel):
+    """A question the user asked about the options (at most 3 per Run), and the answer."""
+
+    question: QuestionText
+    answer: str | None = None
+
+
+class TechnologyAnswer(BaseModel):
+    answer: str = Field(
+        max_length=1000,
+        description="A short, plain answer of at most three sentences, about the options.",
+    )
+
+
+_ANSWER_INSTRUCTIONS = """\
+The user is choosing between your technology options and asks a question. Answer it in at
+most three short, plain sentences, about these options and this project. If it isn't about
+the options or the project, say briefly that you can only help choose the technology. Don't
+pick for them unless they ask which you'd recommend.
+"""
+
+
+async def answer_question(
+    brief_text: str,
+    reading: ProjectReading,
+    options: TechnologyOptions,
+    earlier: list[TechnologyQuestion],
+    question: str,
+) -> str:
+    """Task: a short answer to the user's question about the options."""
+    parts = [
+        brief_block(brief_text),
+        data_block("project_reading", reading),
+        data_block("technology_options", options),
+    ]
+    for asked in earlier:
+        parts.append(data_block("earlier_question", asked))
+    parts.append(user_text_block("question", question))
+    result = await call_agent(
+        tech_advisor,
+        "\n\n".join(parts),
+        task_instructions=_ANSWER_INSTRUCTIONS,
+        output_type=TechnologyAnswer,
+        model_env_var=MODEL_ENV_VAR,
+        retries=2,  # room to shorten a long answer
+    )
+    return result.answer
+
+
+# --- Task: check a chosen technology ---------------------------------------------------------
+
+
+class OwnTechnologyOption(BaseModel):
+    """Human Gate: a technology option the user wrote, or edited from a suggested one."""
+
+    name: OptionName
+    notes: str = Field(default="", max_length=1000)
+    # The suggested option it was edited from, if any.
+    edited_from: str | None = None
+
+
+class TechnologyCheckAnswer(BaseModel):
+    """The Tech Advisor's verdict on a chosen technology."""
 
     technology: str = Field(
-        description="The client's chosen technology as a short name, at most 6 words "
-        "and no brackets, e.g. 'React + Django + PostgreSQL on AWS'."
+        description="The chosen technology as a short name, at most 6 words and no "
+        "brackets, e.g. 'React + Django + PostgreSQL on AWS'."
     )
     makes_sense: bool = Field(
         description="True if the choice can reasonably do every job the project needs."
@@ -110,6 +181,13 @@ class TechnologyCheck(BaseModel):
     )
 
 
+class TechnologyCheck(TechnologyCheckAnswer):
+    """The Tech Advisor's check of a chosen technology: the client's, or the user's own option
+    (kept here with its notes, so the agents that plan with it see what the user wrote)."""
+
+    user_option: OwnTechnologyOption | None = None
+
+
 _CHECK_INSTRUCTIONS = """\
 The client has already chosen the technology. Check that the choice makes sense for every
 need the Project Reader found, and point out its risks: needs it covers poorly, pieces it
@@ -118,29 +196,49 @@ different technology; say plainly if the choice can't do part of the job.
 """
 
 
-async def check_technology(brief_text: str, reading: ProjectReading) -> TechnologyCheck:
-    """Task: check that the client's chosen technology makes sense, and list its risks."""
-    prompt = f"{brief_block(brief_text)}\n\n{data_block('project_reading', reading)}"
-    return await call_agent(
+_CHECK_OWN_OPTION_INSTRUCTIONS = """\
+The user wrote their own technology option, or edited one of your suggestions, and wants to
+plan with it. Check it the same way: whether it can do every need the Project Reader found,
+and its risks (needs it covers poorly, pieces it leaves out, skills that are hard to find).
+The user has decided, so don't propose different technology; say plainly if the option
+can't do part of the job.
+"""
+
+
+async def check_technology(
+    brief_text: str, reading: ProjectReading, own_option: OwnTechnologyOption | None = None
+) -> TechnologyCheck:
+    """Task: check that a chosen technology makes sense, and list its risks: the client's
+    choice in the Brief, or the user's own option when given."""
+    parts = [brief_block(brief_text), data_block("project_reading", reading)]
+    if own_option is not None:
+        parts.append(data_block("user_option", own_option))
+    instructions = _CHECK_INSTRUCTIONS if own_option is None else _CHECK_OWN_OPTION_INSTRUCTIONS
+    answer = await call_agent(
         tech_advisor,
-        prompt,
-        task_instructions=_CHECK_INSTRUCTIONS,
-        output_type=TechnologyCheck,
+        "\n\n".join(parts),
+        task_instructions=instructions,
+        output_type=TechnologyCheckAnswer,
         model_env_var=MODEL_ENV_VAR,
     )
+    return TechnologyCheck(**answer.model_dump(), user_option=own_option)
 
 
 def describe_technology_check(check: TechnologyCheck) -> str:
+    """One side-panel line with the verdict and the risks themselves."""
+    whose = "your option" if check.user_option else "the client's choice"
     verdict = "it makes sense" if check.makes_sense else "it has concerns"
-    risks = f"{len(check.risks)} risk" if len(check.risks) == 1 else f"{len(check.risks)} risks"
-    return f"Checked the client's choice ({check.technology}): {verdict}; {risks} noted"
+    risks = "; ".join(risk.strip().rstrip(".") for risk in check.risks)
+    return f"Checked {whose} ({check.technology}): {verdict}. Risks: {risks}."
 
 
 def technology_choice_block(choice: TechnologyOption | TechnologyCheck) -> str:
     """The technology to plan with, for the Tech Advisor and the Reviewer: the option the user
-    picked, or the client's choice with the Tech Advisor's check."""
+    picked, or the Tech Advisor's check of the client's choice or of the user's own option."""
     if isinstance(choice, TechnologyOption):
         return data_block("picked_technology", choice)
+    if choice.user_option is not None:
+        return data_block("user_option_with_check", choice)
     return data_block("client_chosen_technology", choice)
 
 
@@ -213,7 +311,7 @@ async def build_technology_plan(
             technology_choice_block(technology),
         ]
     )
-    return await call_agent(
+    technology_plan = await call_agent(
         tech_advisor,
         prompt,
         task_instructions=_TECHNOLOGY_PLAN_INSTRUCTIONS,
@@ -221,6 +319,17 @@ async def build_technology_plan(
         model_env_var=MODEL_ENV_VAR,
         retries=2,  # room to fix a Focus Role that isn't one of the roles
     )
+    return _named_after(technology_plan, technology)
+
+
+def _named_after(
+    technology_plan: TechnologyPlan, technology: TechnologyOption | TechnologyCheck
+) -> TechnologyPlan:
+    """The plan carries the chosen technology's short name, set here rather than trusting the
+    model to copy it: it is shown on the plan and in the Kickoff Summary. Pieces the plan adds
+    (a payment provider, a web dashboard) show in its roles."""
+    name = technology.name if isinstance(technology, TechnologyOption) else technology.technology
+    return technology_plan.model_copy(update={"technology": name})
 
 
 _REVISE_INSTRUCTIONS = """\
@@ -248,7 +357,7 @@ async def revise_technology_plan(
             concerns_block(concerns),
         ]
     )
-    return await call_agent(
+    fixed_plan = await call_agent(
         tech_advisor,
         prompt,
         task_instructions=_TECHNOLOGY_PLAN_INSTRUCTIONS + "\n" + _REVISE_INSTRUCTIONS,
@@ -256,6 +365,7 @@ async def revise_technology_plan(
         model_env_var=MODEL_ENV_VAR,
         retries=2,  # room to fix a Focus Role that isn't one of the roles
     )
+    return _named_after(fixed_plan, technology)
 
 
 def describe_technology_plan(technology_plan: TechnologyPlan) -> str:

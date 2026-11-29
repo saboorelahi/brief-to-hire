@@ -29,6 +29,43 @@ from tests import builders as make
         ),
         ("bench_match", {"close_match_decision": "hire_instead"}, "only for a Close Match"),
         (
+            "technology_options",
+            {"technology_questions": [{"question": "Q?", "answer": "A."}] * 4},
+            "at most 3 questions",
+        ),
+        (
+            "technology_options",
+            {"technology_questions": [{"question": "Q?"}, {"question": "Q2?"}]},
+            "only the last question",
+        ),
+        (
+            "picked_option",
+            {"technology_questions": [{"question": "Q?"}]},
+            "before picking an option",
+        ),
+        ("picked_option", {"own_option": {"name": "Vue"}}, "not both"),
+        (
+            "technology_options",
+            {"technology_questions": [{"question": "   "}]},
+            "at least 1 character",
+        ),
+        ("technology_options", {"own_option": {"name": "  "}}, "at least 1 character"),
+        (
+            "bench_match",
+            {"picked_option": None},
+            "searched for a Technology Plan and its technology",
+        ),
+        (
+            "bench_match",
+            {"technology_plan": None, "technology_plan_review": None},
+            "searched for a Technology Plan and its technology",
+        ),
+        (
+            "project_reading",
+            {"follow_up": {"question": "Who?"}},
+            "answered before the reading",
+        ),
+        (
             "technology_plan",
             {"technology_plan_send_back": make.technology_plan_review(True)},
             "at least one failed checklist item",
@@ -59,6 +96,13 @@ def test_the_placeholder_candidate_is_always_ranked_last() -> None:
     ranked = make.ranked(placeholder=True)
     with pytest.raises(ValidationError, match="ranked last"):
         make.run_until("ranked_candidates", ranked_candidates=[ranked[-1], *ranked[:-1]])
+
+
+def test_later_agents_read_the_brief_with_the_follow_up_answer() -> None:
+    run = make.run(follow_up={"question": "Who uses it?", "answer": "  Shoppers.  "})
+    assert run.follow_up is not None and run.follow_up.answer == "Shoppers."
+    assert run.brief_for_agents().endswith("The user answered: Shoppers.")
+    assert make.run().brief_for_agents() == "A made-up Brief."
 
 
 def test_interview_average_and_fit() -> None:
