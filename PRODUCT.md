@@ -8,12 +8,12 @@ web
 
 ## Users
 
-- **Primary users:** Delivery managers, project leads, engineering leads, and hiring managers at a software services company (SSI) who take a newly won client project brief and need to plan the technology approach, check internal Bench availability, hire for gaps, and assemble a project kickoff brief quickly.
-- **Secondary / evaluation audience:** Technical and commercial leadership evaluating Brief-to-Hire as a live demo for SSI Agent-A-Thon 2026 — checking both multi-agent technical rigor (tool calls, handoffs, reviewer loops, graceful failure handling) and commercial credibility (executive-ready staffing and delivery workflow).
+- **Primary users:** Delivery managers, project leads, engineering leads, and hiring managers at a software services company who take a newly won client project brief and need to plan the technology approach, check internal Bench availability, hire for gaps, and assemble a project kickoff brief quickly.
+- **Secondary / evaluation audience:** Technical and commercial leadership evaluating Brief-to-Hire as a live demo for Company Agent-A-Thon 2026 — checking both multi-agent technical rigor (tool calls, handoffs, reviewer loops, graceful failure handling) and commercial credibility (executive-ready staffing and delivery workflow).
 
 ## Product Purpose
 
-Turn a client's project Brief into a Technology Plan, a staffed Focus Role (filling from SSI's internal Bench first and hiring external Candidates only for gaps), and a one-page Kickoff Summary in minutes instead of days.
+Turn a client's project Brief into a Technology Plan, a staffed Focus Role (filling from the company's internal Bench first and hiring external Candidates only for gaps), and a one-page Kickoff Summary in minutes instead of days.
 
 Success means a delivery or hiring lead can walk through an entire Run from Brief to Kickoff Summary with full visibility into each agent's work, clear human decision points at every Human Gate, and an exportable one-page summary ready to share at project kickoff.
 
@@ -27,7 +27,7 @@ Unlike generic AI chat assistants or standalone ATS screening tools, Brief-to-Hi
 - **Stateless Run lifecycle:** Nothing is persisted server-side. The browser holds the full `Run` state in one React reducer (`web/src/runReducer.ts`), streams live agent events over POST SSE, and warns via `beforeunload` if a user tries to leave mid-Run.
 - **One-page Kickoff deliverable:** Every Run ends in a Markdown-formatted Kickoff Summary with one-click Markdown copy and one-page `@page` print/PDF export (`12mm` margins).
 - **Real-time agent transparency:** Agent steps, tool calls (`search_bench`, `search_candidates`), handoff reasons, Reviewer checklists (`✓`/`✗`), and send-backs stream live alongside the main workflow.
-- **Demo guardrails:** Made-up sample data only (no real client, personal, or internal SSI data); total LLM budget capped at $25 including judging, with graceful calm notices if the budget runs out or an LLM call fails.
+- **Demo guardrails:** Made-up sample data only (no real client, personal, or internal company data); total LLM budget capped at $25 including judging, with graceful calm notices if the budget runs out or an LLM call fails.
 
 ## Capabilities and Constraints
 
@@ -44,9 +44,9 @@ Unlike generic AI chat assistants or standalone ATS screening tools, Brief-to-Hi
 
 ## Brand Commitments
 
-- **Product name:** Brief-to-Hire (SSI Agent-A-Thon 2026 entry).
+- **Product name:** Brief-to-Hire (Company Agent-A-Thon 2026 entry).
 - **Binding tone & register:** Serious, executive-ready B2B staffing and delivery tool. Crisp visual hierarchy, restrained palette, refined typography, generous breathing room, and zero generic AI-slop gradients or visual clutter.
-- **Open decision:** Whether specific SSI corporate brand colors or an official SSI logo mark should be incorporated, or whether Brief-to-Hire should use an understated product-native visual identity.
+- **Open decision:** Whether company brand colors or an official company logo mark should be incorporated, or whether Brief-to-Hire should use an understated product-native visual identity.
 
 ## Evidence on Hand
 
