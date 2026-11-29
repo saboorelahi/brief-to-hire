@@ -90,7 +90,7 @@ def kickoff_markdown(summary: KickoffSummary) -> str:
         "## Technology and timeline",
         "",
         f"- **Technology:** {summary.technology}",
-        f"- **Timeline:** {summary.duration} to a first release, {summary.team_size} people",
+        f"- **Timeline:** {summary.duration} to a first release, {_people(summary.team_size)}",
         "",
         "## Team",
         "",

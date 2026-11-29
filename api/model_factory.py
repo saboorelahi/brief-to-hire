@@ -1,6 +1,6 @@
 """The one place that builds model clients, from environment variables only.
 
-Switching from OpenRouter (local) to LiteLLM (deployed) is a change of LLM_BASE_URL,
+Switching providers (local testing, deployed app) is a change of LLM_BASE_URL,
 LLM_API_KEY and the per-agent model names, never of code.
 """
 

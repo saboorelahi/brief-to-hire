@@ -116,7 +116,7 @@ The flow diagram, with every agent, handoff and Human Gate, is kept in one place
 | **Candidate Finder** | Searches and ranks Candidates, and writes a Placeholder Candidate when none fit. | `search_candidates` |
 | **Interviewer** | Writes 10 questions with Sample Answers aimed at the Candidate's weak spots, and fixes them when sent back. | |
 
-All agents start on the Haiku model. Each agent reads its model name from an environment variable, so any agent can move to Sonnet if its output quality needs it.
+The Project Reader and Candidate Finder run on the Haiku model; the Tech Advisor, Reviewer, Bench Matcher and Interviewer run on Sonnet. Each agent reads its model name from an environment variable, so any agent can change model without a code change.
 
 ## 7. How it is built
 
@@ -125,7 +125,7 @@ All agents start on the Haiku model. Each agent reads its model name from an env
 - **Routing:** one LangGraph graph routes between agents, with no checkpointer and no `interrupt()`. Each request starts at a router node, runs until the next Human Gate, and ends. The browser holds the Run state and sends it with each request, so there is no database. See [ADR 0001](adr/0001-langgraph-routing-without-checkpointer.md).
 - **Live updates:** nodes emit side-panel events through LangGraph's custom stream mode, and FastAPI forwards them to the browser as Server-Sent Events.
 - **Frontend:** React, TypeScript, Vite, Tailwind, shadcn/ui, lucide-react (icons), react-markdown (Kickoff Summary) and `@microsoft/fetch-event-source` (SSE over POST). The Run state lives in one `useReducer`.
-- **LLM providers:** both use the OpenAI API format. The base URL, key and model names come from environment variables. Development uses OpenRouter and the deployed app uses LiteLLM.
+- **LLM providers:** both use the OpenAI API format. The base URL, key and model names come from environment variables. Development may use any OpenAI-compatible provider; the deployed app uses LiteLLM.
 - **Hosting:** one Vercel project and one URL. Vercel serves the React app as static files and runs FastAPI as Python functions under `/api/*` on the same domain, so no CORS setup is needed. Locally, `uvicorn` runs the API and Vite runs the frontend, with Vite forwarding `/api` calls to uvicorn, so the browser code calls `/api/...` the same way in both places.
   - **Fallback:** if the deploy test (build order step 1) shows that Vercel holds back SSE events or starts too slowly, `api/` moves to Railway or a paid Render plan from the same repo, and the frontend points `VITE_API_BASE` at it.
 - **Time limits:** one request runs one stage, from the router to the next Human Gate, and Vercel allows 300 seconds per request. Each LLM call has a 75-second timeout that ends in a clear message. If a stage gets close to the limit, it is split into two requests that the browser chains together without asking the user.
@@ -154,7 +154,7 @@ All agents start on the Haiku model. Each agent reads its model name from an env
 ## 9. Build order
 
 1. **Deploy test:** a minimal FastAPI endpoint that streams fake agent events over SSE to a bare React page, deployed to Vercel. It confirms that events arrive one at a time and that the cold start is acceptable, before any agent code is written.
-2. Get one path working end to end on OpenRouter: the technology-open sample Brief → Project Reader → Tech Advisor → Reviewer → Bench Matcher (No Match) → Candidate Finder → Interviewer → Reviewer → Interview → Hire → Kickoff Summary.
+2. Get one path working end to end on the development provider: the technology-open sample Brief → Project Reader → Tech Advisor → Reviewer → Bench Matcher (No Match) → Candidate Finder → Interviewer → Reviewer → Interview → Hire → Kickoff Summary.
 3. As soon as the first stage (Project Reader → Tech Advisor → Reviewer) works, run one smoke test through LiteLLM to catch differences in tool calls or JSON output early.
 4. Deploy that first path to Vercel.
 5. Add the remaining branches:

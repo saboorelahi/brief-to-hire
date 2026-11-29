@@ -1,7 +1,7 @@
 """Spend tracking: stop new Runs before the LLM budget is gone (docs/requirements.md §7).
 
 LiteLLM reports the app key's spend at `GET /key/info` (found in ticket 04). Other providers,
-such as OpenRouter for local development, don't answer it: then spend is unknown and Runs
+such as one used for local development, may not answer it: then spend is unknown and Runs
 go ahead, because a failed spend lookup shouldn't block the demo. A budget refusal in the
 middle of a Run is still turned into the same friendly message by the LLM-call wrapper.
 """
@@ -16,7 +16,7 @@ from pydantic import BaseModel
 # The cap in US dollars. When unset, the key's own budget minus a small margin is used.
 SPEND_CAP_ENV_VAR = "LLM_SPEND_CAP_USD"
 # Kept free under the key's budget when no cap is set, so a Run started near the limit can
-# finish (a Run costs well under one cent).
+# finish (a Run costs about 8 US cents).
 SPEND_MARGIN_USD = 0.50
 SPEND_CACHE_SECONDS = 60
 SPEND_LOOKUP_TIMEOUT_SECONDS = 3.0

@@ -1,4 +1,4 @@
-# Secrets: LiteLLM / OpenRouter keys and base URLs live only here
+# Secrets: model API keys and base URLs live only here
 .env
 .env.*
 !.env.example

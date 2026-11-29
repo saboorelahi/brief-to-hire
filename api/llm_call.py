@@ -74,7 +74,7 @@ def _user_message(agent_name: str, error: Exception) -> str:
         case ModelRateLimitError():
             reason = "too many requests at once; wait a minute and try again"
         case ModelRequestRejectedError():
-            # After its subclasses (key rejected, model not found). OpenRouter answers an
+            # After its subclasses (key rejected, model not found). Some providers answer an
             # unknown model name with a plain 400, which lands here.
             reason = "the AI service rejected the request; check the model name and settings"
         case ModelConnectionError():

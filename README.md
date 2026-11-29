@@ -177,7 +177,7 @@ The app talks to models through the OpenAI-compatible API format, which most mod
 - `LLM_BASE_URL` and `LLM_API_KEY`: where to send requests.
 - One model name per agent (`PROJECT_READER_MODEL`, `TECH_ADVISOR_MODEL`, …).
 
-Changing provider, or moving one agent to a larger model, is a configuration change with no code change. The live demo runs all six agents on a small, fast model, which keeps each step quick and the demo cheap.
+Changing provider, or moving one agent to a larger model, is a configuration change with no code change. The live demo uses a small, fast model to read the Brief and rank Candidates, and a larger one to plan the technology, check work, search the Bench and write interview questions.
 
 ### Stays up when things go wrong
 
