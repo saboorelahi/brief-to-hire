@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-29T08:57:00Z",
+  "title": "Design System: Brief-to-Hire",
+  "extensions": {
+    "colorMeta": {
+      "obsidian-navy": {
+        "role": "primary",
+        "displayName": "Deep Obsidian Navy",
+        "canonical": "#0f1a2b",
+        "tonalRamp": ["#070c14", "#0f1a2b", "#1e2d45", "#334155", "#526075", "#8896aa", "#cbd5e1", "#f0f2f6"]
+      },
+      "petrol-accent": {
+        "role": "accent",
+        "displayName": "Deep Architectural Petrol",
+        "canonical": "#0f5c66",
+        "tonalRamp": ["#06282d", "#0b4750", "#0f5c66", "#1d7a86", "#4aa3ae", "#86c5cd", "#b4d9dd", "#eaf4f5"]
+      },
+      "gate-ochre": {
+        "role": "governance",
+        "displayName": "Burnished Gate Ochre",
+        "canonical": "#8a4f06",
+        "tonalRamp": ["#452603", "#6b3c05", "#8a4f06", "#b4690e", "#d99b43", "#ecc07e", "#f7dfb6", "#fef7ec"]
+      },
+      "forest-emerald": {
+        "role": "success",
+        "displayName": "Forest Emerald",
+        "canonical": "#146c43",
+        "tonalRamp": ["#08321e", "#0f5132", "#146c43", "#248f5c", "#4eb582", "#81cfa8", "#a7dfc2", "#ecfdf3"]
+      },
+      "crimson-alert": {
+        "role": "danger",
+        "displayName": "Deep Crimson",
+        "canonical": "#b42318",
+        "tonalRamp": ["#55100b", "#8a1a12", "#b42318", "#d94035", "#e87168", "#f19b94", "#f5b7b1", "#fef3f2"]
+      },
+      "mineral-canvas": {
+        "role": "neutral",
+        "displayName": "Mineral Canvas",
+        "canonical": "#f7f8fa",
+        "tonalRamp": ["#0f1a2b", "#334155", "#526075", "#8896aa", "#c5cedb", "#dde3ec", "#f0f2f6", "#f7f8fa"]
+      }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "App wordmark and Kickoff Summary document title." },
+      "title": { "displayName": "Stage Title", "purpose": "Stage card H2 headings." },
+      "subtitle": { "displayName": "Card Subtitle", "purpose": "Option, need, candidate, and question H3 titles." },
+      "body": { "displayName": "Body", "purpose": "Operational prose, max 68ch measure." },
+      "label": { "displayName": "Label", "purpose": "Stepper labels, table headers, and metadata tags." },
+      "mono": { "displayName": "Data & Tooling Mono", "purpose": "Tool calls, tabular scores, dates, and counts." }
+    },
+    "shadows": [
+      {
+        "name": "sticky-bar",
+        "value": "0 -4px 20px -4px rgba(15, 26, 43, 0.14)",
+        "purpose": "Upward separation on the sticky Interview scoring decision footer."
+      },
+      {
+        "name": "modal-dialog",
+        "value": "0 16px 40px -8px rgba(15, 26, 43, 0.18)",
+        "purpose": "Elevation for native <dialog> confirmation modals."
+      }
+    ],
+    "motion": [
+      {
+        "name": "transition-standard",
+        "value": "150ms ease",
+        "purpose": "State transitions on buttons, cards, and stepper pills; suppressed under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "High-authority primary action for Human Gate commitments and form submission.",
+      "html": "<button class=\"ds-btn-primary\">Read this Brief</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 16px; border-radius: 8px; border: 1px solid #0f1a2b; background: #0f1a2b; color: #ffffff; font-size: 14px; font-weight: 500; cursor: pointer; transition: background 150ms ease; } .ds-btn-primary:hover { background: #1e2d45; } .ds-btn-primary:focus-visible { outline: 2px solid #0f5c66; outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Balanced secondary action with WCAG 1.4.11 >= 3:1 control border.",
+      "html": "<button class=\"ds-btn-secondary\">Change technology</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 14px; border-radius: 8px; border: 1px solid #8896aa; background: #ffffff; color: #0f1a2b; font-size: 14px; font-weight: 500; cursor: pointer; transition: background 150ms ease; } .ds-btn-secondary:hover { background: #f7f8fa; } .ds-btn-secondary:focus-visible { outline: 2px solid #0f5c66; outline-offset: 2px; }"
+    },
+    {
+      "name": "Human Gate Badge",
+      "kind": "chip",
+      "refersTo": "badge-gate",
+      "description": "Inline status badge signaling a Human Gate awaiting user decision.",
+      "html": "<span class=\"ds-badge-gate\">Human Gate</span>",
+      "css": ".ds-badge-gate { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 4px; border: 1px solid #d99b43; background: #fef7ec; color: #8a4f06; font-size: 12px; font-weight: 500; }"
+    },
+    {
+      "name": "Stage Stepper Pill",
+      "kind": "nav",
+      "refersTo": "run-stepper",
+      "description": "Active stage indicator inside the sticky top 5-stage pipeline bar.",
+      "html": "<span class=\"ds-step-active\"><span class=\"ds-step-num\">2</span>Tech Plan</span>",
+      "css": ".ds-step-active { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #0f1a2b; } .ds-step-num { display: inline-flex; width: 20px; height: 20px; align-items: center; justify-content: center; border-radius: 9999px; background: #0f5c66; color: #ffffff; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Stage Card",
+      "kind": "card",
+      "refersTo": "card-stage",
+      "description": "Elevated daylight work container on mineral-canvas ground.",
+      "html": "<section class=\"ds-stage-card\"><div class=\"ds-stage-head\">Technology Plan</div><div class=\"ds-stage-body\">Structured stage content</div></section>",
+      "css": ".ds-stage-card { border-radius: 12px; border: 1px solid #dde3ec; background: #ffffff; overflow: hidden; } .ds-stage-head { padding: 16px 24px; border-bottom: 1px solid #dde3ec; font-size: 18px; font-weight: 600; color: #0f1a2b; } .ds-stage-body { padding: 24px; font-size: 14px; color: #334155; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Executive Delivery Dossier",
+    "overview": "Brief-to-Hire operates as a calm, high-trust staffing and project-scoping workbench for software services leadership. Its visual world draws from architectural specification binders and executive delivery memos: crisp daylight surfaces, strict structural alignment, disciplined typography with tabular numerals, and clear separation between machine-generated analysis and human-owned decisions.",
+    "keyCharacteristics": [
+      "Daylight architectural clarity with three calibrated neutral surfaces.",
+      "Unmistakable Human Gates framed with burnished ochre perimeter borders and inline badges.",
+      "Sticky top 5-stage stepper with locked Run Context Strip and collapsible Decision Receipts.",
+      "Print-native executive Kickoff Summary preserving 1-page @page PDF fidelity."
+    ],
+    "rules": [
+      { "name": "The Ten-Percent Signal Rule", "body": "Petrol accent and semantic hues appear only on active state, selection, or governance badges.", "section": "colors" },
+      { "name": "The No-Opacity-Dimming Rule", "body": "Never apply opacity-50 to historical cards or unselected options with readable copy.", "section": "colors" },
+      { "name": "The Print-White Lock Rule", "body": "@media print always forces white background, black ink, and 12mm @page margins on KickoffSummaryView.", "section": "colors" },
+      { "name": "The Fixed-Scale Rule", "body": "Use a tight fixed rem scale (1.125-1.2 ratio) without fluid clamp display typography.", "section": "typography" },
+      { "name": "The Tabular-Alignment Rule", "body": "Apply tabular-nums to all scores, counts, ranks, dates, and step indices.", "section": "typography" },
+      { "name": "The No-Decoration-Shadow Rule", "body": "Only sticky overlays and confirmation dialogs carry elevation shadows; resting cards stay flat with crisp hairlines.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do preserve every GLOSSARY.md term verbatim.",
+      "Do maintain >= 4.5:1 text contrast and >= 3:1 interactive border contrast.",
+      "Do ensure explicit hover, focus-visible, disabled, and prefers-reduced-motion behavior.",
+      "Do keep SidePanel sticky with internal scrolling on desktop and top live status bar on mobile.",
+      "Do verify 1-page @page print output on KickoffSummaryView after styling changes."
+    ],
+    "donts": [
+      "Don't use generic AI-slop gradients, glowing cards, or Sparkles icons on business controls.",
+      "Don't use opacity-50 to dim readable historical cards or unselected options.",
+      "Don't use native window.confirm() for in-app confirmations.",
+      "Don't touch runReducer.ts action shapes, api/types.ts contracts, SSE streaming logic, or beforeunload behavior.",
+      "Don't let any table or mono tool string cause horizontal page overflow at 390px."
+    ]
+  }
+}

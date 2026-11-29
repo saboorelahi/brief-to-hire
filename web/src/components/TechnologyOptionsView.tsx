@@ -7,6 +7,7 @@ import type {
   TechnologyOptions,
   TechnologyQuestion,
 } from "../api/types";
+import { Badge, Button, StageCard } from "./ui";
 
 type Props = {
   options: TechnologyOptions;
@@ -23,6 +24,7 @@ type Props = {
   /** The Bench Matcher has run: only a New Run can change the technology. */
   technologyLocked: boolean;
   onChangeTechnology: () => void;
+  completed: boolean;
 };
 
 // Limits of the Pydantic fields in api/agents/tech_advisor.py: OwnTechnologyOption.name and
@@ -31,8 +33,9 @@ const NAME_MAX = 120;
 const NOTES_MAX = 1000;
 const QUESTION_MAX = 500;
 
+// Option names are unique: TechnologyOptions in api/agents/tech_advisor.py validates it.
 function sameOption(a: TechnologyOption, b: TechnologyOption): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+  return a.name === b.name;
 }
 
 /**
@@ -41,92 +44,135 @@ function sameOption(a: TechnologyOption, b: TechnologyOption): boolean {
  * written option before planning. Until the Bench Matcher runs, the technology can change.
  */
 export function TechnologyOptionsView(props: Props) {
-  const { options, picked, ownOption, canChoose, onPick, onUseOwn } = props;
+  const { options, picked, ownOption, canChoose, onPick, onUseOwn, completed } = props;
   // The option being edited (its draft), or a new one being written; null when no form is open.
   const [draft, setDraft] = useState<OwnTechnologyOption | null>(null);
   const chosen = picked !== null || ownOption !== null;
+  const chosenLabel = picked?.name ?? ownOption?.name ?? null;
 
   return (
-    <section className="space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold">Technology options</h2>
-        <p className="text-sm text-slate-600">
-          {picked
-            ? `You picked ${picked.name}.`
-            : ownOption
-              ? `You chose your own option: ${ownOption.name}.`
-              : "The client left the technology open. Ask the Tech Advisor about the options, then pick one, edit one, or write your own."}
-        </p>
-      </div>
-
-      <ul className="grid gap-3 md:grid-cols-3">
+    <StageCard
+      id="stage-tech-options"
+      title="Technology options"
+      subtitle={
+        picked
+          ? `You picked ${picked.name}.`
+          : ownOption
+            ? `You chose your own option: ${ownOption.name}.`
+            : "The client left the technology open. Ask the Tech Advisor up to three questions, then pick an option, edit one, or write your own."
+      }
+      badge={!chosen ? <Badge tone="gate">Human Gate</Badge> : undefined}
+      headerAction={
+        props.canChangeTechnology ? (
+          <Button variant="secondary" size="sm" onClick={props.onChangeTechnology}>
+            <Undo2 className="size-3.5" aria-hidden />
+            Change technology
+          </Button>
+        ) : undefined
+      }
+      state={completed ? "completed" : !chosen ? "gate" : "active"}
+      receipt={chosenLabel ? `Picked ${chosenLabel}` : undefined}
+    >
+      <ul className="space-y-3">
         {options.options.map((option, index) => {
           const isPicked = picked !== null && sameOption(picked, option);
           const wasEdited = ownOption?.edited_from === option.name;
+          const dimmed = chosen && !isPicked && !wasEdited;
           return (
             <li
-              key={index}
-              className={`flex flex-col rounded-md border p-3 ${
-                isPicked ? "border-slate-900 ring-1 ring-slate-900" : "border-slate-200"
-              } ${chosen && !isPicked && !wasEdited ? "opacity-50" : ""}`}
+              key={option.name}
+              className={`rounded-lg border p-4 transition-colors ${
+                isPicked
+                  ? "border-petrol bg-petrol-subtle/35 ring-1 ring-petrol/25"
+                  : dimmed
+                    ? "border-hairline bg-canvas"
+                    : "border-hairline bg-paper"
+              }`}
             >
-              <div className="font-medium">{option.name}</div>
-              <p className="mt-1 text-sm text-slate-700">{option.summary}</p>
-              <p className="mt-2 text-sm">
-                <span className="font-medium">Why: </span>
-                {option.why}
-              </p>
-              <div className="mt-2 text-sm font-medium">Trade-offs</div>
-              <ul className="list-disc pl-5 text-sm text-slate-700">
-                {option.trade_offs.map((tradeOff, tradeOffIndex) => (
-                  <li key={tradeOffIndex}>{tradeOff}</li>
-                ))}
-              </ul>
-              <div className="mt-auto flex flex-wrap gap-2 pt-3">
-                {isPicked ? (
-                  <span className="inline-flex items-center gap-1 text-sm font-medium">
-                    <CircleCheck className="size-4" aria-hidden /> Picked
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <h3 className="text-[15px] font-semibold text-ink">
+                  <span className="mr-2 font-mono text-xs tabular-nums text-ink-muted">
+                    {index + 1}.
                   </span>
-                ) : wasEdited ? (
-                  <span className="text-sm font-medium">Edited into your option</span>
-                ) : (
-                  !chosen && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => onPick(option)}
-                        disabled={!canChoose}
-                        className="rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-40"
-                      >
-                        Pick this option
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDraft({ name: option.name, notes: option.summary, edited_from: option.name })
-                        }
-                        disabled={!canChoose}
-                        aria-label={`Edit ${option.name}`}
-                        className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-40"
-                      >
-                        <Pencil className="size-3.5" aria-hidden /> Edit
-                      </button>
-                    </>
-                  )
+                  {option.name}
+                </h3>
+                {isPicked && (
+                  <Badge tone="petrol">
+                    <CircleCheck className="size-3.5" aria-hidden />
+                    Picked
+                  </Badge>
                 )}
+                {wasEdited && <Badge tone="neutral">Edited into your option</Badge>}
               </div>
+
+              <p className="mt-1.5 max-w-[68ch] text-sm leading-relaxed text-ink-secondary">
+                {option.summary}
+              </p>
+
+              <div className="mt-3 grid gap-3 border-t border-hairline/80 pt-3 sm:grid-cols-2">
+                <div className="text-sm">
+                  <div className="text-xs font-semibold uppercase tracking-[0.04em] text-ink-muted">
+                    Why it fits
+                  </div>
+                  <p className="mt-1 leading-relaxed text-ink-secondary">{option.why}</p>
+                </div>
+                <div className="text-sm">
+                  <div className="text-xs font-semibold uppercase tracking-[0.04em] text-ink-muted">
+                    Trade-offs
+                  </div>
+                  <ul className="mt-1 list-disc space-y-1 pl-4 leading-relaxed text-ink-secondary">
+                    {option.trade_offs.map((tradeOff, tradeOffIndex) => (
+                      <li key={tradeOffIndex}>{tradeOff}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
+              {!chosen && (
+                <div className="mt-4 flex flex-wrap gap-2 border-t border-hairline/80 pt-3.5">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => onPick(option)}
+                    disabled={!canChoose}
+                  >
+                    Pick this option
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      setDraft({
+                        name: option.name,
+                        notes: option.summary,
+                        edited_from: option.name,
+                      })
+                    }
+                    disabled={!canChoose}
+                    aria-label={`Edit ${option.name}`}
+                  >
+                    <Pencil className="size-3.5" aria-hidden />
+                    Edit
+                  </Button>
+                </div>
+              )}
             </li>
           );
         })}
       </ul>
 
       {ownOption && (
-        <div className="rounded-md border border-slate-900 p-3 ring-1 ring-slate-900">
-          <div className="flex items-center gap-1 font-medium">
-            <CircleCheck className="size-4" aria-hidden /> Your option: {ownOption.name}
+        <div className="rounded-lg border border-petrol bg-petrol-subtle/35 p-4 ring-1 ring-petrol/25">
+          <div className="flex flex-wrap items-center gap-2">
+            <CircleCheck className="size-4 text-petrol" aria-hidden />
+            <h3 className="text-sm font-semibold text-ink">Your option: {ownOption.name}</h3>
           </div>
-          {ownOption.notes && <p className="mt-1 text-sm text-slate-700">{ownOption.notes}</p>}
-          <p className="mt-1 text-xs text-slate-500">
+          {ownOption.notes && (
+            <p className="mt-1.5 max-w-[68ch] text-sm leading-relaxed text-ink-secondary">
+              {ownOption.notes}
+            </p>
+          )}
+          <p className="mt-2 text-xs text-ink-muted">
             {ownOption.edited_from ? `Edited from ${ownOption.edited_from}. ` : "Written by you. "}
             The Tech Advisor checks it and points out risks before planning.
           </p>
@@ -146,14 +192,17 @@ export function TechnologyOptionsView(props: Props) {
             }}
           />
         ) : (
-          <button
-            type="button"
-            onClick={() => setDraft({ name: "", notes: "", edited_from: null })}
-            disabled={!canChoose}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-40"
-          >
-            <Pencil className="size-3.5" aria-hidden /> Write your own option
-          </button>
+          <div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setDraft({ name: "", notes: "", edited_from: null })}
+              disabled={!canChoose}
+            >
+              <Pencil className="size-3.5" aria-hidden />
+              Write your own option
+            </Button>
+          </div>
         ))}
 
       <QuestionsToTheTechAdvisor
@@ -162,21 +211,12 @@ export function TechnologyOptionsView(props: Props) {
         onAsk={props.onAsk}
       />
 
-      {props.canChangeTechnology && (
-        <button
-          type="button"
-          onClick={props.onChangeTechnology}
-          className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50"
-        >
-          <Undo2 className="size-3.5" aria-hidden /> Change technology
-        </button>
-      )}
       {props.technologyLocked && (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-ink-muted">
           The Bench has been searched for this technology. To change it, start a New Run.
         </p>
       )}
-    </section>
+    </StageCard>
   );
 }
 
@@ -197,7 +237,7 @@ function OwnOptionForm({
 
   return (
     <form
-      className="space-y-2 rounded-md border border-slate-300 p-3"
+      className="space-y-3 rounded-lg border border-control-border bg-canvas p-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (name.trim()) {
@@ -205,45 +245,38 @@ function OwnOptionForm({
         }
       }}
     >
-      <div className="font-medium">
+      <h3 className="text-sm font-semibold text-ink">
         {editing ? `Edit ${draft.edited_from}` : "Write your own option"}
-      </div>
-      <label className="block text-sm">
-        <span className="font-medium">Technology</span>
+      </h3>
+      <label className="block space-y-1 text-sm">
+        <span className="font-medium text-ink">Technology</span>
         <input
+          required
           value={name}
           onChange={(event) => setName(event.target.value)}
           maxLength={NAME_MAX}
           placeholder="e.g. Vue + Laravel + MySQL"
-          className="mt-1 w-full rounded-md border border-slate-300 p-2"
+          className="w-full rounded-lg border border-control-border bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted/80 focus:border-petrol"
         />
       </label>
-      <label className="block text-sm">
-        <span className="font-medium">Notes (optional)</span>
+      <label className="block space-y-1 text-sm">
+        <span className="font-medium text-ink">Notes (optional)</span>
         <textarea
           value={notes}
           onChange={(event) => setNotes(event.target.value)}
           maxLength={NOTES_MAX}
           rows={2}
           placeholder="What each part is for, or why you prefer it"
-          className="mt-1 w-full rounded-md border border-slate-300 p-2"
+          className="w-full rounded-lg border border-control-border bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted/80 focus:border-petrol"
         />
       </label>
-      <div className="flex gap-2">
-        <button
-          type="submit"
-          disabled={!canSubmit || !name.trim()}
-          className="rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-40"
-        >
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="primary" size="sm" disabled={!canSubmit || !name.trim()}>
           Use this option
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50"
-        >
+        </Button>
+        <Button type="button" variant="secondary" size="sm" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -263,23 +296,33 @@ function QuestionsToTheTechAdvisor({
   const waiting = questions.at(-1)?.answer === null;
 
   return (
-    <div className="space-y-2 rounded-md bg-slate-50 p-3">
-      <div className="flex items-center gap-2 text-sm font-medium">
-        <MessageCircleQuestion className="size-4" aria-hidden /> Questions for the Tech Advisor
+    <div className="space-y-3 rounded-lg border border-hairline bg-rail/60 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
+          <MessageCircleQuestion className="size-4 text-petrol" aria-hidden />
+          Questions for the Tech Advisor
+        </h3>
+        <span className="font-mono text-xs tabular-nums text-ink-muted">
+          {left} of {MAX_TECHNOLOGY_QUESTIONS} left
+        </span>
       </div>
+
       {questions.length > 0 && (
-        <ol className="space-y-2 text-sm">
+        <ol className="space-y-3 border-t border-hairline pt-3 text-sm">
           {questions.map((asked, index) => (
-            <li key={index}>
-              <div className="font-medium">{asked.question}</div>
-              <div className="text-slate-700">{asked.answer ?? "Waiting for the answer…"}</div>
+            <li key={index} className="space-y-1">
+              <div className="font-medium text-ink">{asked.question}</div>
+              <div className="max-w-[68ch] leading-relaxed text-ink-secondary">
+                {asked.answer ?? "Waiting for the answer…"}
+              </div>
             </li>
           ))}
         </ol>
       )}
+
       {left > 0 && canAsk && !waiting ? (
         <form
-          className="flex gap-2"
+          className="flex flex-col gap-2 sm:flex-row"
           onSubmit={(event) => {
             event.preventDefault();
             const trimmed = question.trim();
@@ -297,20 +340,16 @@ function QuestionsToTheTechAdvisor({
             onChange={(event) => setQuestion(event.target.value)}
             maxLength={QUESTION_MAX}
             placeholder="e.g. Which option is cheapest to run?"
-            className="min-w-0 flex-1 rounded-md border border-slate-300 p-2 text-sm"
+            className="min-h-10 min-w-0 flex-1 rounded-lg border border-control-border bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink-muted/80 focus:border-petrol"
           />
-          <button
-            type="submit"
-            disabled={!question.trim()}
-            className="shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-40"
-          >
+          <Button type="submit" variant="secondary" size="sm" disabled={!question.trim()}>
             Ask ({left} left)
-          </button>
+          </Button>
         </form>
       ) : (
         left === 0 && (
-          <p className="text-xs text-slate-600">
-            You've asked {MAX_TECHNOLOGY_QUESTIONS} questions. Now pick, edit or write an option.
+          <p className="text-xs text-ink-muted">
+            You've asked {MAX_TECHNOLOGY_QUESTIONS} questions. Now pick, edit, or write an option.
           </p>
         )
       )}

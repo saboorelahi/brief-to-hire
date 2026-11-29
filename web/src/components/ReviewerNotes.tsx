@@ -24,21 +24,21 @@ export function ReviewerNotes({ work, review, sendBack }: Props) {
   if (!sendBack && open.length === 0) return null;
 
   return (
-    <div className="space-y-2 text-sm">
+    <div className="space-y-2.5 text-sm">
       {sendBack && (
-        <div className="flex items-start gap-2 rounded-md bg-slate-50 p-3 text-slate-700">
-          <Undo2 className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <div>
-            <span className="font-medium">Fixed once:</span> the Reviewer sent {work} back
-            because: {concerns(sendBack).join(" ")}
+        <div className="flex items-start gap-2.5 rounded-lg border border-hairline bg-rail/75 p-3.5 text-ink-secondary">
+          <Undo2 className="mt-0.5 size-4 shrink-0 text-ink-muted" aria-hidden />
+          <div className="min-w-0 leading-relaxed">
+            <span className="font-semibold text-ink">Fixed once:</span> the Reviewer sent {work}{" "}
+            back because: {concerns(sendBack).join(" ")}
           </div>
         </div>
       )}
       {open.length > 0 && (
-        <div className="flex items-start gap-2 rounded-md bg-amber-50 p-3 text-amber-900">
+        <div className="flex items-start gap-2.5 rounded-lg border border-gate-border bg-gate-subtle p-3.5 text-gate">
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <div>
-            <span className="font-medium">
+          <div className="min-w-0 leading-relaxed">
+            <span className="font-semibold">
               {sendBack
                 ? "Still open after the fix, so carried into the Kickoff Summary: "
                 : "The Reviewer flagged: "}

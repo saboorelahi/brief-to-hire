@@ -176,6 +176,11 @@ def test_an_option_name_must_be_short() -> None:
         )
 
 
+def test_option_names_must_be_unique() -> None:
+    with pytest.raises(ValidationError, match="unique"):
+        TechnologyOptions(options=[make.option(), make.option()])
+
+
 def test_the_focus_role_must_be_one_of_the_roles() -> None:
     data = make.technology_plan().model_dump()
     data["focus_role"] = "Designer"

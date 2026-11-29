@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from api.agents.bench_matcher import BenchMatch
 from api.agents.candidate_finder import RankedCandidate
@@ -35,6 +35,8 @@ InterviewDecision = Literal["hire", "end_run"]
 
 
 class Brief(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     text: str = Field(min_length=1, max_length=BRIEF_MAX_CHARS)
 
 
