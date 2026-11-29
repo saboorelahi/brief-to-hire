@@ -1,6 +1,6 @@
 """The one wrapper every agent call goes through.
 
-It gives each call a 60-second limit and turns any failure into an LlmCallError whose
+It gives each call a 75-second limit and turns any failure into an LlmCallError whose
 message is safe and clear enough to show the user. The stream in api/index.py sends that
 message to the browser as an ErrorEvent, so a Run always ends with a clear message.
 """
@@ -28,7 +28,7 @@ from api.model_factory import ModelConfigError, build_model
 from api.spend import DEMO_BUDGET_USED_UP
 from api.tool_steps import ToolStepSink
 
-LLM_CALL_TIMEOUT_SECONDS = 60
+LLM_CALL_TIMEOUT_SECONDS = 75
 
 logger = logging.getLogger(__name__)
 

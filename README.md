@@ -111,7 +111,7 @@ flowchart LR
             Nodes["One node per step<br/>calls one agent,<br/>or plain code for the Kickoff Summary"]
         end
         Agents["Six Pydantic AI agents<br/>typed outputs, tools"]
-        Wrapper["One LLM-call wrapper<br/>60 s limit, clear error messages"]
+        Wrapper["One LLM-call wrapper<br/>75 s limit, clear error messages"]
         Factory["One model factory<br/>reads URL, key, model names<br/>from environment variables"]
         Data[("Sample data (JSON)<br/>Bench, Candidates, Briefs")]
     end
@@ -181,7 +181,7 @@ Changing provider, or moving one agent to a larger model, is a configuration cha
 
 ### Stays up when things go wrong
 
-- **Every agent call goes through one wrapper** ([api/llm_call.py](api/llm_call.py)) with a 60-second limit. Any failure (timeout, rejected key, rate limit, unreadable answer) becomes a plain-language message in the app instead of a crash. The work of agents that already finished is kept, so **Retry step** doesn't redo it.
+- **Every agent call goes through one wrapper** ([api/llm_call.py](api/llm_call.py)) with a 75-second limit. Any failure (timeout, rejected key, rate limit, unreadable answer) becomes a plain-language message in the app instead of a crash. The work of agents that already finished is kept, so **Retry step** doesn't redo it.
 - **Budget guard.** The demo has a fixed model budget. If the model gateway reports how much the key has spent, new Runs stop before the budget runs out and show a friendly notice. The limit is an optional cap (`LLM_SPEND_CAP_USD`), or the key's own budget minus a small margin when no cap is set. A Run already in progress may finish.
 - **Bounded loops.** The Reviewer sends work back at most once, the Project Reader asks at most one follow-up question, and you can ask the Tech Advisor at most 3 questions, so no Run can loop forever.
 

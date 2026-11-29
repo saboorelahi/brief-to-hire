@@ -52,8 +52,10 @@ class TechnologyPlanCheck(BaseModel):
     )
     size_plausible: CheckResult = Field(
         title="The timeline and team size are plausible",
-        description="Are the duration and team size plausible for this project and any "
-        "timeline in the Brief?",
+        description="Is the duration realistic for the work in this plan, with this many "
+        "people? Judge the work itself, not the client's wish: fail a duration or team too "
+        "small for the work, even one that matches a timeline in the Brief. An honest estimate "
+        "longer than a timeline in the Brief passes, and the note says it is longer.",
     )
     technology_fits: CheckResult = Field(
         title="The technology fits the platform",
