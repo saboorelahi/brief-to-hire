@@ -167,7 +167,7 @@ export function StageCard({
             type="button"
             aria-expanded={false}
             onClick={() => setExpanded(true)}
-            className="flex min-w-0 flex-1 items-center gap-3 text-left"
+            className="flex min-w-0 flex-1 basis-56 items-center gap-3 text-left"
           >
             <CircleCheck className="size-4 shrink-0 text-emerald" aria-hidden />
             <span className="min-w-0 flex-1">
@@ -202,7 +202,9 @@ export function StageCard({
             : "border-hairline-subtle bg-paper"
         }`}
       >
-        <div className="min-w-0 flex-1">
+        {/* basis-56: on a phone the title keeps at least 14rem, so a header button wraps onto
+            its own line instead of squeezing the title and subtitle into a narrow column. */}
+        <div className="min-w-0 flex-1 basis-56">
           <div className="flex flex-wrap items-center gap-2">
             {state === "completed" && (
               <CircleCheck className="size-4 shrink-0 text-emerald" aria-hidden />
