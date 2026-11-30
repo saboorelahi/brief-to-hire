@@ -193,14 +193,16 @@ export function InterviewView({
                 isScored ? "border-hairline bg-canvas/55" : "border-hairline bg-paper"
               }`}
             >
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <h3 className="min-w-0 flex-1 text-[15px] font-medium leading-snug text-ink">
+              {/* Phones: weak spot sits under the question. sm+: side by side, the badge capped
+                  so a long weak spot wraps instead of squeezing the question. */}
+              <div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between">
+                <h3 className="w-full min-w-0 text-[15px] font-medium leading-snug text-ink sm:w-auto sm:flex-1">
                   <span className="mr-2 font-mono text-xs font-semibold tabular-nums text-ink-muted">
                     Q{index + 1}
                   </span>
                   {question.question}
                 </h3>
-                <Badge tone="neutral" className="shrink-0">
+                <Badge tone="neutral" className="max-w-full whitespace-normal! sm:max-w-[40%]">
                   {question.weak_spot}
                 </Badge>
               </div>
