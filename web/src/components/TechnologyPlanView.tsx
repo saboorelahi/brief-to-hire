@@ -1,4 +1,4 @@
-import { CircleCheck, Star, Undo2, UserPlus } from "lucide-react";
+import { CircleCheck, Hand, Star, Undo2, UserPlus } from "lucide-react";
 import type { TechnologyPlan, TechnologyPlanReview } from "../api/types";
 import { ReviewerNotes } from "./ReviewerNotes";
 import { Badge, Button, StageCard } from "./ui";
@@ -60,6 +60,29 @@ export function TechnologyPlanView({
           : undefined
       }
     >
+      {!completed && canChooseRole && (
+        <div className="rounded-lg border border-gate-border bg-gate-subtle p-4 text-gate">
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            <Hand className="size-4 shrink-0" aria-hidden />
+            <span>Your decision: pick one role to hire for first</span>
+          </div>
+          <div className="mt-1.5 max-w-[68ch] space-y-1.5 text-sm leading-relaxed text-gate/90">
+            <p>
+              This project needs {plan.roles.length}{" "}
+              {plan.roles.length === 1 ? "role" : "different roles"}, each a person with a
+              specific skill set. This Run staffs one of them, called the{" "}
+              <span className="font-semibold">Focus Role</span>.
+            </p>
+            <p>
+              Choose it with <span className="font-semibold">Staff this role</span> in the list
+              below. We suggest the one marked Recommended, but any role works. Next, we search
+              your internal Bench for a person with that role's skills, and look for outside
+              candidates if nobody fits. Choosing also locks in {plan.technology}.
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="rounded-lg border border-petrol-border bg-petrol-subtle p-4 text-petrol">
         <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
           <Star className="size-4 shrink-0" aria-hidden />
@@ -216,11 +239,12 @@ export function TechnologyPlanView({
 
       <ReviewerNotes work="the Technology Plan" review={review} sendBack={sendBack} />
 
-      <p className="text-xs leading-relaxed text-ink-muted">
-        {chosenRole
-          ? `This Run staffs ${chosenRole} (the Focus Role). The other roles are listed as still to be staffed.`
-          : "Pick the role to staff: choosing a Focus Role locks the technology choice and searches your internal Bench for that role."}
-      </p>
+      {chosenRole && (
+        <p className="text-xs leading-relaxed text-ink-muted">
+          This Run staffs {chosenRole} (the Focus Role). The other roles are listed as still to be
+          staffed.
+        </p>
+      )}
     </StageCard>
   );
 }
